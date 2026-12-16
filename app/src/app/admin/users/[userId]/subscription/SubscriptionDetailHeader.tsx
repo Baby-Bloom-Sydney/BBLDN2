@@ -20,6 +20,10 @@ import { panelLine } from "@/lib/cohorts/copy";
 import type { CurrentCohortSummary } from "@/lib/cohorts/types";
 import type { ClientDepositPanelResult } from "@/lib/deposit/panel";
 import { DepositBlock } from "./DepositBlock";
+import { BalancePanel, type BalancePanelProps } from "./BalancePanel";
+
+/** Brief 07 — the bill as the page read it (`readBillView`), with the server's time. */
+export type HeaderBill = Pick<BalancePanelProps, "result" | "nowMs">;
 
 interface Props {
   parentUserData: UserData | null;
@@ -32,6 +36,10 @@ interface Props {
   cohort?: CurrentCohortSummary | null;
   /** Brief 03 — the deposit panel, read only while DEPOSIT_LINK_ENABLED is on (absent/null = the panel as today). */
   deposit?: ClientDepositPanelResult | null;
+  /** Brief 07 — DFY_SAVED_CARD_BALANCE_ENABLED, read on the server (absent/false = the panel as today). */
+  balanceOn?: boolean;
+  /** Brief 07 — the Bill panel's read, only while `balanceOn` (absent/null = no Bill panel). */
+  bill?: HeaderBill | null;
 }
 
 /** Top-of-page parent + nanny tiles with quick-access drawer buttons
@@ -45,6 +53,8 @@ export function SubscriptionDetailHeader({
   placementWagesPence = null,
   cohort = null,
   deposit = null,
+  balanceOn = false,
+  bill = null,
 }: Props) {
   const [drawerUser, setDrawerUser] = useState<UserData | null>(null);
 
@@ -112,6 +122,8 @@ export function SubscriptionDetailHeader({
           placementWagesPence={placementWagesPence}
           cohort={cohort}
           deposit={deposit}
+          balanceOn={balanceOn}
+          bill={bill}
         />
       )}
 
@@ -238,12 +250,16 @@ function DfyPanel({
   placementWagesPence,
   cohort,
   deposit,
+  balanceOn,
+  bill,
 }: {
   parentUserId: string;
   sub: ParentSubscriptionRow | null;
   placementWagesPence: number | null;
   cohort: CurrentCohortSummary | null;
   deposit: ClientDepositPanelResult | null;
+  balanceOn: boolean;
+  bill: HeaderBill | null;
 }) {
   const router = useRouter();
   const [pending, startTransition] = useTransition();
@@ -300,7 +316,9 @@ function DfyPanel({
 
   const override = sub?.access_toggled_on ?? null;
   // Brief 03: while the deposit block shows, it replaces the Deposit preset (the server refuses that preset too).
-  const presets = deposit ? PAYMENT_LINK_PRESETS.filter((p) => p !== "deposit") : PAYMENT_LINK_PRESETS;
+  // Brief 07: with the balance switch on, the Bill panel replaces the "Balance after week 1" preset, its wages input
+  // and its due line (the server refuses that preset too: `use_balance_panel`).
+  const presets = PAYMENT_LINK_PRESETS.filter((p) => !(deposit && p === "deposit") && !(balanceOn && p === "balance-after-week-1"));
 
   return (
     <Card className="mt-3">
@@ -332,19 +350,23 @@ function DfyPanel({
           </dl>
         )}
 
+        {balanceOn && bill && <BalancePanel parentUserId={parentUserId} result={bill.result} nowMs={bill.nowMs} />}
+
         <div className="space-y-2" data-testid="dfy-links">
           <p className="text-sm font-medium text-slate-900">Payment links</p>
           <div className="flex flex-wrap items-end gap-3">
-            <label className="text-xs text-slate-600">
-              First week&apos;s wages
-              <input
-                inputMode="decimal"
-                value={wages}
-                onChange={(e) => setWages(e.target.value)}
-                className="mt-1 block w-28 rounded-md border border-slate-200 px-2 py-1 text-sm"
-                aria-label="First week's wages in pounds"
-              />
-            </label>
+            {!balanceOn && (
+              <label className="text-xs text-slate-600">
+                First week&apos;s wages
+                <input
+                  inputMode="decimal"
+                  value={wages}
+                  onChange={(e) => setWages(e.target.value)}
+                  className="mt-1 block w-28 rounded-md border border-slate-200 px-2 py-1 text-sm"
+                  aria-label="First week's wages in pounds"
+                />
+              </label>
+            )}
             <label className="text-xs text-slate-600">
               Custom amount
               <input
@@ -381,7 +403,7 @@ function DfyPanel({
               );
             })}
           </div>
-          {!isDue && sub?.payment_due_at && (
+          {!balanceOn && !isDue && sub?.payment_due_at && (
             <p className="text-xs text-slate-500">
               Balance can be sent from {formatAuDate(sub.payment_due_at)}.
             </p>
