@@ -55,7 +55,7 @@ type Outcome = "done" | "failed" | "stale" | "unfinished";
 /** The violet of the app's buttons (Tailwind violet-600) and its card radius, for Stripe's own fields. */
 const APPEARANCE: Appearance = Object.freeze({ theme: "stripe", variables: { colorPrimary: "#7c3aed", borderRadius: "8px" } });
 const HEADING = "text-xl font-semibold leading-snug text-slate-900 focus:outline-none sm:text-2xl";
-/** Full width, and a label that wraps inside the button at a phone's width ("Pay £1,234.56 with Mastercard ending 4444"). */
+/** Full width, and a label that wraps inside the button at a phone's width (a long amount and a long card brand). */
 const WIDE = "h-auto min-h-11 w-full whitespace-normal px-4 py-2 text-center text-base";
 const PRIMARY = `${WIDE} bg-violet-600 hover:bg-violet-700`;
 const SECONDARY = `${WIDE} border-violet-300 text-violet-700 hover:bg-violet-50`;
