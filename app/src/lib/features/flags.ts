@@ -159,3 +159,20 @@ export function justcallWebhookEnabled(): boolean {
 export function justcallEnabled(): boolean {
   return isOn(process.env.JUSTCALL_ENABLED) && callBookingEnabled();
 }
+
+/**
+ * The balance bill (brief 07 §8; plan `BUILD/plans/07-plan.md`). **Server only** — not inlined in `next.config.mjs`;
+ * server code reads it and passes it down as a prop. Independent of the deposit and invoice switches: with the
+ * deposit off every family takes the link path, and with invoices off BAI enters the hours.
+ *
+ * While off:
+ * - A placement adds no first-week line and sends no estimate email.
+ * - Later PRs (07b, 07c): the bill actions refuse with `"balance_disabled"`, `/balance/*` is a 404, and the dossier,
+ *   labels and old balance buttons are today's.
+ *
+ * Never gated: the webhook step for a PaymentIntent that carries the balance marker — a payment already made is
+ * always recorded. Unmarked Stripe events are handled exactly as before.
+ */
+export function balanceEnabled(): boolean {
+  return isOn(process.env.DFY_SAVED_CARD_BALANCE_ENABLED);
+}
