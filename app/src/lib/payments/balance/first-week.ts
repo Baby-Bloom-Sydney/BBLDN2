@@ -5,8 +5,9 @@
  * - Flag off (`balanceEnabled()`) → returns before any read: today exactly.
  * - Flag on → the bill's first-week line with today's terms (`bill_add_first_week`; the bill keeps its own copy).
  *   Only on `created`: read what the estimate email needs (her name and address, the nanny's name, the start date,
- *   the position's weekly hours, the deposit), then claim the one email (`bill_mark_estimate_sent`) and send it.
- *   A failed or missing read skips the email before the claim, so it is never burned; the line stands either way.
+ *   the position's weekly hours, the deposit), build it, then claim the one email (`bill_mark_estimate_sent`) and
+ *   send it. A failed read, a row that doesn't fit or an email that can't be built skips it before the claim, so the
+ *   claim is never burned by those; the line stands either way. A send that fails after the claim is logged.
  * - `exists` / `confirmed` / `not_dfy` are quiet; anything else is logged by code only (no names, no addresses).
  *
  * BB-wave2-231126/07-build, 2026-12-16.
@@ -87,8 +88,10 @@ async function readHours(admin: AdminClient, positionId: string | null): Promise
   if (positionId === null) return null;
   const { data, error } = await admin.from("nanny_positions").select("hours_per_week").eq("id", positionId).maybeSingle();
   if (error) throw new Skip("position_read_failed");
+  if (data === null) return null;
   const parsed = positionRow.safeParse(data);
-  return parsed.success ? parsed.data.hours_per_week : null;
+  if (!parsed.success) throw new Skip("position_malformed");
+  return parsed.data.hours_per_week;
 }
 
 async function readNannyName(admin: AdminClient, nannyId: string): Promise<z.output<typeof nannyProfile>> {
@@ -112,18 +115,18 @@ async function readFacts(admin: AdminClient, p: Placement): Promise<EstimateFact
   };
 }
 
-/** Reads, claims, then sends the one estimate email. */
+/** Reads, builds, claims, then sends the one estimate email. */
 async function sendEstimate(admin: AdminClient, p: Placement, terms: BillTerms): Promise<void> {
   const facts = await readFacts(admin, p);
+  const { subject, html } = balanceEstimateEmail({
+    firstName: facts.firstName, nannyFirstName: facts.nannyFirstName, nannyLastName: facts.nannyLastName,
+    startDate: facts.startDate, terms, deposit: facts.deposit, hoursPerWeek: facts.hoursPerWeek,
+  });
   const claim = await markEstimateSent(admin, p.parentUserId);
   if (claim.status !== "claimed") {
     if (claim.status !== "already") logFailure(LABEL, { code: `claim_${claim.status}` });
     return;
   }
-  const { subject, html } = balanceEstimateEmail({
-    firstName: facts.firstName, nannyFirstName: facts.nannyFirstName, nannyLastName: facts.nannyLastName,
-    startDate: facts.startDate, terms, deposit: facts.deposit, hoursPerWeek: facts.hoursPerWeek,
-  });
   const sent = await sendEmail({ to: facts.to, subject, html, emailType: EMAIL_TYPE, recipientUserId: p.parentUserId });
   if (!sent.success) logFailure(LABEL, { code: "send_failed" });
 }

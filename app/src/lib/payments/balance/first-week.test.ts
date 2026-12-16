@@ -1,7 +1,7 @@
 /**
  * The placement hook (plan 07 R9, §0.1–0.2, §6): flag off → nothing at all. Flag on → the bill's first-week line
  * (`bill_add_first_week`, today's terms); on `created`, the estimate email once (`bill_mark_estimate_sent` claims it
- * first). Every read is checked before the claim, so a failed read never burns it. It catches and logs everything
+ * first). Every read is checked and the email built before the claim, so neither burns it. It catches and logs everything
  * and never throws.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -156,6 +156,16 @@ describe("onPlacement — no email", () => {
     expect(log).toHaveBeenCalled();
   });
 
+  it("an email that can't be built → not claimed, not sent; logged", async () => {
+    fake.rpcResults.bill_add_first_week = {
+      data: { status: "created", line_id: LINE, fee_pence: 150_000, flat_hourly_pence: 2_000, max_hours: 24.3 }, error: null,
+    };
+    await onPlacement(fake.client, PLACEMENT);
+    expect(fns()).toEqual(["bill_add_first_week"]);
+    expect(mail.sendEmail).not.toHaveBeenCalled();
+    expect(log).toHaveBeenCalled();
+  });
+
   it("the email already claimed → not sent again", async () => {
     fake.rpcResults.bill_mark_estimate_sent = { data: { status: "already" }, error: null };
     await onPlacement(fake.client, PLACEMENT);
@@ -170,6 +180,7 @@ describe("onPlacement — no email", () => {
     ["a failed deposit read", { readErrors: { parent_subscriptions: { message: "Olivia", code: "57014" } } }],
     ["a failed position read", { readErrors: { nanny_positions: { message: "x", code: "57014" } } }],
     ["a failed nanny read", { readErrors: { nannies: { message: "x", code: "57014" } } }],
+    ["a position row that doesn't fit", { reads: { nanny_positions: { hours_per_week: "25" } } }],
   ])("%s → the line stands, the email isn't claimed or sent; logged by code", async (_label: string, setup: Setup) => {
     Object.assign(fake.reads, setup.reads ?? {});
     Object.assign(fake.readErrors, setup.readErrors ?? {});
