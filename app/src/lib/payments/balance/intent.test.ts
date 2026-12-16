@@ -22,7 +22,8 @@ vi.mock("@/lib/stripe/client", () => ({
 }));
 
 import { fakeAdmin, type FakeAdmin } from "@/lib/payments/fake-admin.test-util";
-import { confirmOffSession, ensureBalanceIntent, reasonOf, stripeResultOf, type IntentRequest } from "./intent";
+import { getStripeClient } from "@/lib/stripe/client";
+import { calculateTax, confirmOffSession, ensureBalanceIntent, reasonOf, stripeResultOf, taxTargetOf, type IntentRequest } from "./intent";
 
 const PARENT = "b0700000-0000-4000-8000-000000000011";
 const BILL = "f0700000-0000-4000-8000-000000000001";
@@ -230,5 +231,25 @@ describe("stripeResultOf — what Stripe says, as a result to record (handoff 1)
 
   it("an intent never attempted (no error) → no result", () => {
     expect(stripeResultOf(intent() as never)).toBeNull();
+  });
+});
+
+describe("taxTargetOf and calculateTax — shared with the page's refresh (07c)", () => {
+  it("targets the customer when she has an address, GB only when she has none, null when she is deleted", async () => {
+    const client = getStripeClient();
+    expect(await taxTargetOf(client, CUSTOMER)).toEqual({ customer: CUSTOMER });
+    stripe.customersRetrieve.mockResolvedValueOnce({ id: CUSTOMER, object: "customer", address: null });
+    expect(await taxTargetOf(client, CUSTOMER)).toEqual({ customer_details: { address: { country: "GB" }, address_source: "billing" } });
+    stripe.customersRetrieve.mockResolvedValueOnce({ id: CUSTOMER, object: "customer", deleted: true });
+    expect(await taxTargetOf(client, CUSTOMER)).toBeNull();
+  });
+
+  it("calculates on the bill's pence, tax-inclusive, keyed balance-tax-<bill> unless a key is given", async () => {
+    const client = getStripeClient();
+    const line = [{ amount: DUE, reference: "dfy_balance", tax_behavior: "inclusive" }];
+    await calculateTax(client, request(), { customer: CUSTOMER });
+    expect(stripe.taxCreate).toHaveBeenLastCalledWith({ currency: "gbp", customer: CUSTOMER, line_items: line }, { idempotencyKey: `balance-tax-${BILL}` });
+    await calculateTax(client, request(), { customer: CUSTOMER }, "balance-tax-refresh-key");
+    expect(stripe.taxCreate).toHaveBeenLastCalledWith({ currency: "gbp", customer: CUSTOMER, line_items: line }, { idempotencyKey: "balance-tax-refresh-key" });
   });
 });

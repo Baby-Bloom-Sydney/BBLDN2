@@ -82,10 +82,10 @@ async function checked(stripe: Stripe, id: string, req: IntentRequest): Promise<
   return verdict(await stripe.paymentIntents.retrieve(id), req);
 }
 
-type TaxTarget = Pick<Stripe.Tax.CalculationCreateParams, "customer" | "customer_details">;
+export type TaxTarget = Pick<Stripe.Tax.CalculationCreateParams, "customer" | "customer_details">;
 
-/** The customer's address when she has one; else GB only (R5). Null: the customer is deleted. */
-async function taxTargetOf(stripe: Stripe, customerId: string): Promise<TaxTarget | null> {
+/** The customer's address when she has one; else GB only (R5). Null: the customer is deleted. Also the page's refresh. */
+export async function taxTargetOf(stripe: Stripe, customerId: string): Promise<TaxTarget | null> {
   const customer = await stripe.customers.retrieve(customerId);
   if ("deleted" in customer && customer.deleted === true) return null;
   const country = (customer as Stripe.Customer).address?.country ?? null;
@@ -93,10 +93,13 @@ async function taxTargetOf(stripe: Stripe, customerId: string): Promise<TaxTarge
   return { customer_details: { address: { country: NO_ADDRESS_COUNTRY }, address_source: "billing" } };
 }
 
-async function calculateTax(stripe: Stripe, req: IntentRequest, target: TaxTarget): Promise<Stripe.Tax.Calculation> {
+/** The tax on the bill's pence, tax-inclusive. Keyed `balance-tax-<bill>`; the page's refresh passes its own key. */
+export async function calculateTax(
+  stripe: Stripe, req: Pick<IntentRequest, "billId" | "duePence">, target: TaxTarget, key = `balance-tax-${req.billId}`,
+): Promise<Stripe.Tax.Calculation> {
   return stripe.tax.calculations.create(
     { currency: CURRENCY, ...target, line_items: [{ amount: req.duePence, reference: TAX_REFERENCE, tax_behavior: "inclusive" }] },
-    { idempotencyKey: `balance-tax-${req.billId}` },
+    { idempotencyKey: key },
   );
 }
 
