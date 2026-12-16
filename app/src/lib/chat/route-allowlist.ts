@@ -40,6 +40,7 @@ const PATH_DENY_PREFIXES = [
   "/_next/", // framework internals
   "/auth/", // implementation of login/logout, not the visible /login page
   "/deposit", // one family's private deposit page, reached only from BAI's email (plan 03 C2, D12)
+  "/balance", // one family's private payment page, reached only from BAI's bill email (plan 07 C9)
 ];
 
 const PATH_DENY_EXACT = new Set<string>([
