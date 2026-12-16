@@ -26,6 +26,7 @@ import type { EndReason } from "@/lib/position/constants";
 import { funnelLog, funnelError } from "@/lib/position/logger";
 import { emailHeader } from "@/lib/email/brand";
 import { openDfyAccess } from "@/lib/payments/dfy-access";
+import { onPlacement } from "@/lib/payments/balance/first-week"; // Brief 07: the bill's first-week line
 import { profileAge } from "@/lib/profile-age";
 
 // ── Email helpers ──
@@ -1242,6 +1243,7 @@ async function _createPlacement(
   funnelLog("_createPlacement", requestId, `dfy access: ${dfyAccess}`, {
     placementId: placement.id,
   });
+  await onPlacement(adminClient, placement.id); // Brief 07: first-week line + estimate email; flag-gated, never throws
 
   // 7. Update parent cross-references
   const { error: parentRefErr } = await adminClient
