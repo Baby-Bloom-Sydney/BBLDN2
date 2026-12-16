@@ -10,7 +10,7 @@
  *    the failed line (a form the family hasn't finished is not a failure).
  * The client secret is never drawn.
  */
-import { act, render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -22,6 +22,8 @@ const h = vi.hoisted(() => ({
   push: vi.fn(),
   refresh: vi.fn(),
   stripeReady: true,
+  fieldsLoad: true,
+  fieldsReady: null as (() => void) | null,
   elementsOptions: [] as unknown[],
   elementsStripe: [] as unknown[],
 }));
@@ -29,16 +31,26 @@ const ELEMENTS = { tag: "elements" };
 vi.mock("./actions", () => ({ payWithSavedCard: h.payWithSavedCard }));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push: h.push, refresh: h.refresh }) }));
 vi.mock("@stripe/stripe-js", () => ({ loadStripe: h.loadStripe }));
-vi.mock("@stripe/react-stripe-js", () => ({
-  Elements: ({ stripe, options, children }: { stripe: unknown; options: unknown; children: React.ReactNode }) => {
-    h.elementsStripe.push(stripe);
-    h.elementsOptions.push(options);
-    return <>{children}</>;
-  },
-  PaymentElement: () => <div data-testid="payment-element" />,
-  useStripe: () => (h.stripeReady ? { handleNextAction: h.handleNextAction, confirmPayment: h.confirmPayment } : null),
-  useElements: () => (h.stripeReady ? ELEMENTS : null),
-}));
+vi.mock("@stripe/react-stripe-js", async () => {
+  const { useEffect } = await import("react");
+  return {
+    Elements: ({ stripe, options, children }: { stripe: unknown; options: unknown; children: React.ReactNode }) => {
+      h.elementsStripe.push(stripe);
+      h.elementsOptions.push(options);
+      return <>{children}</>;
+    },
+    // The card fields tell the page they are drawn (Stripe's `onReady`): at once, or when the test says.
+    PaymentElement: ({ onReady }: { onReady?: () => void }) => {
+      h.fieldsReady = onReady ?? null;
+      useEffect(() => {
+        if (h.fieldsLoad) onReady?.();
+      }, [onReady]);
+      return <div data-testid="payment-element" />;
+    },
+    useStripe: () => (h.stripeReady ? { handleNextAction: h.handleNextAction, confirmPayment: h.confirmPayment } : null),
+    useElements: () => (h.stripeReady ? ELEMENTS : null),
+  };
+});
 
 import { PAY_COPY } from "@/lib/payments/balance/page-copy";
 import { BalancePayClient, type BalancePayClientProps } from "./BalancePayClient";
@@ -78,6 +90,8 @@ beforeEach(() => {
   h.push.mockReset();
   h.refresh.mockReset();
   h.stripeReady = true;
+  h.fieldsLoad = true;
+  h.fieldsReady = null;
   h.elementsOptions = [];
   h.elementsStripe = [];
 });
@@ -103,12 +117,13 @@ describe("BalancePayClient — what it shows", () => {
     expect(newButton()).toBeEnabled();
   });
 
-  it("loads Stripe.js once with the key, and gives Elements the secret, never drawing it", () => {
+  it("loads Stripe.js once with the key, and gives Elements the secret, never drawing it", async () => {
     const { container, rerender } = draw();
     rerender(<BalancePayClient {...PROPS} />);
     expect(h.loadStripe).toHaveBeenCalledTimes(1);
     expect(h.loadStripe).toHaveBeenCalledWith(KEY);
-    expect(h.elementsStripe.every((s) => s === STRIPE_PROMISE)).toBe(true);
+    expect(new Set(h.elementsStripe).size).toBe(1);
+    await expect(h.elementsStripe[0]).resolves.toEqual({ tag: "stripe" });
     expect(h.elementsOptions[0]).toMatchObject({ clientSecret: SECRET });
     expect(container.innerHTML).not.toContain(SECRET);
     expect(container.innerHTML).not.toContain(KEY);
@@ -120,6 +135,37 @@ describe("BalancePayClient — what it shows", () => {
     expect(savedButton()).toBeDisabled();
     expect(newButton()).toBeDisabled();
     expect(h.payWithSavedCard).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ["fails to load (a blocker, offline)", () => Promise.reject(new Error("blocked"))],
+    ["loads nothing", () => Promise.resolve(null)],
+  ])("Stripe.js %s → 'Payment is not available right now.', both buttons locked", async (_why, load) => {
+    h.loadStripe.mockImplementation(load);
+    h.stripeReady = false;
+    draw();
+    expect(await screen.findByRole("alert")).toHaveTextContent(PAY_COPY.unavailable);
+    expect(savedButton()).toBeDisabled();
+    expect(newButton()).toBeDisabled();
+  });
+
+  it("the card fields not drawn yet: Pay locked, the saved card's button works; drawn → Pay", async () => {
+    h.fieldsLoad = false;
+    draw();
+    expect(newButton()).toBeDisabled();
+    expect(savedButton()).toBeEnabled();
+    await act(async () => h.fieldsReady?.());
+    expect(newButton()).toBeEnabled();
+  });
+
+  it("each button wraps a long label inside itself (no fixed height, not one line)", () => {
+    draw();
+    for (const button of [savedButton(), newButton()]) {
+      const classes = button.className.split(/\s+/);
+      expect(classes).toEqual(expect.arrayContaining(["whitespace-normal", "h-auto"]));
+      expect(classes).not.toContain("whitespace-nowrap");
+      expect(classes).not.toContain("h-11");
+    }
   });
 });
 
@@ -188,6 +234,33 @@ describe("BalancePayClient — the saved card", () => {
     expect(failedLine()).toHaveTextContent(PAY_COPY.failed);
   });
 
+  it("two presses before the page redraws are one request (the in-flight guard, not only the locked button)", () => {
+    h.payWithSavedCard.mockReturnValue(new Promise(() => undefined));
+    draw();
+    const button = savedButton();
+    act(() => {
+      fireEvent.click(button);
+      fireEvent.click(button);
+    });
+    expect(h.payWithSavedCard).toHaveBeenCalledTimes(1);
+  });
+
+  it("a failure takes the focus to the failed line", async () => {
+    h.payWithSavedCard.mockResolvedValue({ ok: false, error: "declined" });
+    draw();
+    await userEvent.click(savedButton());
+    await waitFor(() => expect(failedLine()).toHaveFocus());
+  });
+
+  it("Elements keeps its one options object through a press and a redraw", async () => {
+    h.payWithSavedCard.mockResolvedValue({ ok: false, error: "declined" });
+    const { rerender } = draw();
+    await userEvent.click(savedButton());
+    await waitFor(() => expect(failedLine()).not.toBeNull());
+    rerender(<BalancePayClient {...PROPS} />);
+    expect(new Set(h.elementsOptions).size).toBe(1);
+  });
+
   it("an action that throws (the network) → the failed line", async () => {
     h.payWithSavedCard.mockRejectedValue(new Error("offline"));
     draw();
@@ -231,6 +304,17 @@ describe("BalancePayClient — another card", () => {
     expect(savedButton()).toBeDisabled();
     await act(async () => reply.resolve({ paymentIntent: { status: "succeeded" } }));
     expect(h.push).toHaveBeenCalledWith(DONE);
+  });
+
+  it("two submits before the page redraws are one confirm", () => {
+    h.confirmPayment.mockReturnValue(new Promise(() => undefined));
+    draw();
+    const form = newButton().closest("form")!;
+    act(() => {
+      fireEvent.submit(form);
+      fireEvent.submit(form);
+    });
+    expect(h.confirmPayment).toHaveBeenCalledTimes(1);
   });
 
   it("a form not finished (validation_error) → no failed line, buttons back", async () => {
@@ -288,5 +372,8 @@ describe("BalancePayClient — back from the browser's cache", () => {
     });
     expect(savedButton()).toBeEnabled();
     expect(screen.getByRole("status")).not.toHaveTextContent(PAY_COPY.processing);
+    expect(h.refresh).toHaveBeenCalledTimes(1);
+    await userEvent.click(savedButton());
+    expect(h.payWithSavedCard).toHaveBeenCalledTimes(2);
   });
 });

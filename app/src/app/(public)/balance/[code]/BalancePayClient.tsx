@@ -12,8 +12,10 @@
  *   with `redirect: "if_required"` (a redirecting method comes back to the done page).
  * - While paying: "Processing your payment…" in a live region, and every button locked (a ref too, so a double tap is
  *   one request). Succeeded or processing → the done page, which reads Stripe again and records the result. Anything
- *   else → "Your payment didn't go through…", and the buttons back. A code the server no longer accepts → the server
- *   page is read again (paid → "already paid"; dead → invalid).
+ *   else → "Your payment didn't go through…" (focused), and the buttons back. A code the server no longer accepts →
+ *   the server page is read again (paid → "already paid"; dead → invalid); so is a page restored from the cache.
+ * - Pay waits for the card fields to be drawn (`onReady`). Stripe.js that fails to load → "Payment is not available
+ *   right now." with the buttons locked. A long label wraps inside its button on a phone.
  *
  * Props are what the server proved and worded: the code, the publishable key, the client secret, and the lines. No
  * bill, customer, card or intent id reaches this file; the secret goes only to Stripe.js and is never drawn.
@@ -53,8 +55,11 @@ type Outcome = "done" | "failed" | "stale" | "unfinished";
 /** The violet of the app's buttons (Tailwind violet-600) and its card radius, for Stripe's own fields. */
 const APPEARANCE: Appearance = Object.freeze({ theme: "stripe", variables: { colorPrimary: "#7c3aed", borderRadius: "8px" } });
 const HEADING = "text-xl font-semibold leading-snug text-slate-900 focus:outline-none sm:text-2xl";
-const PRIMARY = "w-full bg-violet-600 text-base hover:bg-violet-700";
-const SECONDARY = "w-full border-violet-300 text-base text-violet-700 hover:bg-violet-50";
+/** Full width, and a label that wraps inside the button at a phone's width ("Pay £1,234.56 with Mastercard ending 4444"). */
+const WIDE = "h-auto min-h-11 w-full whitespace-normal px-4 py-2 text-center text-base";
+const PRIMARY = `${WIDE} bg-violet-600 hover:bg-violet-700`;
+const SECONDARY = `${WIDE} border-violet-300 text-violet-700 hover:bg-violet-50`;
+const NOTICE = "rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900 focus:outline-none";
 const TRY_AGAIN: PayWithSavedCardResult = Object.freeze({ ok: false, error: "try_again" });
 
 const doneUrl = (code: string): string => `/balance/${code}/done`;
@@ -110,16 +115,18 @@ function usePayment(code: string, clientSecret: string) {
   const router = useRouter();
   const [phase, setPhase] = useState<Phase>("idle");
   const inFlight = useRef(false);
-  // Back through the browser's cache (after a redirecting method): the page comes back as it was left, locked.
+  // Back through the browser's cache (after a redirecting method): the page comes back as it was left, locked. The
+  // buttons come back, and the server page is read again (it may be paid by now).
   useEffect(() => {
     const onShow = (event: PageTransitionEvent) => {
       if (!event.persisted) return;
       inFlight.current = false;
       setPhase("idle");
+      router.refresh();
     };
     window.addEventListener("pageshow", onShow);
     return () => window.removeEventListener("pageshow", onShow);
-  }, []);
+  }, [router]);
   const run = async (attempt: () => Promise<Outcome>) => {
     if (inFlight.current) return;
     inFlight.current = true;
@@ -149,8 +156,18 @@ function Spinning({ on, children }: { readonly on: boolean; readonly children: R
   );
 }
 
-function PayBody(props: BalancePayClientProps) {
+/** A line she must not miss: announced, and focused when it appears so a keyboard or screen reader is taken to it. */
+function Notice({ text }: { readonly text: string }) {
+  const ref = useRef<HTMLParagraphElement>(null);
+  useEffect(() => {
+    ref.current?.focus();
+  }, []);
+  return <p ref={ref} role="alert" tabIndex={-1} className={NOTICE}>{text}</p>;
+}
+
+function PayBody(props: BalancePayClientProps & { readonly unavailable: boolean }) {
   const { phase, ready, paySaved, payNew } = usePayment(props.code, props.clientSecret);
+  const [fieldsDrawn, setFieldsDrawn] = useState(false);
   const busy = phase === "processing";
   const saved = props.savedCardLabel;
   return (
@@ -161,9 +178,8 @@ function PayBody(props: BalancePayClientProps) {
         {props.finalBill !== null && <p className="text-sm text-slate-600">{props.finalBill}</p>}
       </div>
       <p role="status" className="min-h-5 text-sm text-slate-600">{busy ? PAY_COPY.processing : ""}</p>
-      {phase === "failed" && (
-        <p role="alert" className="rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">{PAY_COPY.failed}</p>
-      )}
+      {props.unavailable && <Notice text={PAY_COPY.unavailable} />}
+      {phase === "failed" && <Notice text={PAY_COPY.failed} />}
       {saved !== null && (
         <>
           <Button type="button" size="lg" data-testid="balance-pay-saved" className={PRIMARY} disabled={!ready || busy} aria-busy={busy} onClick={paySaved}>
@@ -173,14 +189,14 @@ function PayBody(props: BalancePayClientProps) {
         </>
       )}
       <form onSubmit={payNew} className="flex flex-col gap-4">
-        <PaymentElement />
+        <PaymentElement onReady={() => setFieldsDrawn(true)} />
         <Button
           type="submit"
           size="lg"
           variant={saved !== null ? "outline" : "default"}
           data-testid="balance-pay-new"
           className={saved !== null ? SECONDARY : PRIMARY}
-          disabled={!ready || busy}
+          disabled={!ready || !fieldsDrawn || busy}
           aria-busy={busy}
         >
           <Spinning on={busy}>{props.payLabel}</Spinning>
@@ -190,14 +206,30 @@ function PayBody(props: BalancePayClientProps) {
   );
 }
 
+/** Stripe.js, loaded once. One that fails to load (a blocker, offline) is `null`, never an unhandled rejection. */
+function useStripeJs(publishableKey: string): { readonly promise: Promise<Stripe | null>; readonly unavailable: boolean } {
+  const [promise] = useState(() => loadStripe(publishableKey).catch(() => null));
+  const [unavailable, setUnavailable] = useState(false);
+  useEffect(() => {
+    let live = true;
+    void promise.then((stripe) => {
+      if (live && stripe === null) setUnavailable(true);
+    });
+    return () => {
+      live = false;
+    };
+  }, [promise]);
+  return { promise, unavailable };
+}
+
 export function BalancePayClient(props: BalancePayClientProps) {
-  const [stripePromise] = useState(() => loadStripe(props.publishableKey));
+  const { promise, unavailable } = useStripeJs(props.publishableKey);
   const options = useMemo(() => ({ clientSecret: props.clientSecret, appearance: APPEARANCE }), [props.clientSecret]);
   return (
     <DepositShell>
-      <Elements stripe={stripePromise} options={options}>
+      <Elements stripe={promise} options={options}>
         <div data-testid="balance-pay" className="flex flex-col gap-5">
-          <PayBody {...props} />
+          <PayBody {...props} unavailable={unavailable} />
         </div>
       </Elements>
     </DepositShell>
