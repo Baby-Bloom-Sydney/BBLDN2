@@ -7,8 +7,10 @@
  *   `authentication_required`, else `card_declined`; `failed` → `applied`. The Charge action sends the one fallback
  *   email; the webhook never does.
  * - A result already recorded (a replay, a later failure) → `ignored`.
- * - An unknown intent, a wrong amount, any other reply or any other status → throws, so the route marks the event
- *   `unresolved` with nothing written and Stripe retries. The message names the status only.
+ * - An unknown intent, a wrong amount, any other reply or any other status → throws, so the route answers 500 and
+ *   marks the event `unresolved` with nothing written. The route's ledger answers Stripe's redelivery of that event
+ *   as a duplicate (200) without running it again, so the row stays `unresolved` for a person. The message names the
+ *   status only.
  *
  * BB-wave2-231126/07-build, 2026-12-16.
  */
