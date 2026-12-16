@@ -6,6 +6,7 @@ exports[`server action modules > export the reviewed list of actions (adding one
   "app/(funnel)/matchmaking/call/actions.ts confirmMyCallHold",
   "app/(funnel)/matchmaking/call/actions.ts holdMyCallSlot",
   "app/(funnel)/matchmaking/call/actions.ts reloadMyCallSlots",
+  "app/(public)/balance/[code]/actions.ts payWithSavedCard",
   "app/(public)/deposit/[code]/actions.ts confirmPrebookTime",
   "app/(public)/deposit/[code]/actions.ts holdPrebookTime",
   "app/(public)/deposit/[code]/actions.ts payDeposit",
