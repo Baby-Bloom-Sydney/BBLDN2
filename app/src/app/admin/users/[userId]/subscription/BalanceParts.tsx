@@ -112,7 +112,7 @@ export function GoodwillForm({ pending, onAdd }: { readonly pending: boolean; re
         <Input id={`${id}-amount`} inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} className={`w-28 ${FIELD}`} />
       </div>
       <div className="min-w-0 flex-1 space-y-1">
-        <Label htmlFor={`${id}-note`} className="text-xs text-slate-600">Goodwill reason</Label>
+        <Label htmlFor={`${id}-note`} className="text-xs text-slate-600">Goodwill reason (the family sees this on their bill)</Label>
         <Input id={`${id}-note`} value={note} maxLength={NOTE_MAX} onChange={(e) => setNote(e.target.value)} className={FIELD} />
       </div>
       <button type="submit" disabled={pending || !ready} className={ACTION_BUTTON}>Add goodwill line</button>

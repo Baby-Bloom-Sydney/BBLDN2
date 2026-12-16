@@ -142,7 +142,7 @@ describe("BalancePanel — before approval", () => {
     const add = button("Add goodwill line");
     await userEvent.type(screen.getByLabelText("Goodwill amount (£)"), "300");
     expect(add).toBeDisabled();
-    await userEvent.type(screen.getByLabelText("Goodwill reason"), "Mia's first week");
+    await userEvent.type(screen.getByLabelText("Goodwill reason (the family sees this on their bill)"), "Mia's first week");
     await userEvent.click(add);
     expect(h.addBalanceGoodwill).toHaveBeenCalledWith(PARENT, { kind: "goodwill", pence: 30_000, note: "Mia's first week" });
   });
@@ -151,7 +151,7 @@ describe("BalancePanel — before approval", () => {
     h.addBalanceGoodwill.mockResolvedValueOnce({ ok: false, error: "approved" });
     show(ok());
     const amount = screen.getByLabelText("Goodwill amount (£)");
-    const reason = screen.getByLabelText("Goodwill reason");
+    const reason = screen.getByLabelText("Goodwill reason (the family sees this on their bill)");
     await userEvent.type(amount, "300");
     await userEvent.type(reason, "Mia's first week");
     await userEvent.click(button("Add goodwill line"));
