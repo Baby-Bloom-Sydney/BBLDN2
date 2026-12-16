@@ -96,9 +96,17 @@ describe("addFirstWeek", () => {
     ["a bad placement", { placementId: "nope" }],
     ["a fractional fee", { terms: { ...currentTerms(), feePence: 1.5 } }],
     ["no cap", { terms: { ...currentTerms(), maxHours: 0 } }],
+    ["a cap finer than tenths", { terms: { ...currentTerms(), maxHours: 37.55 } }],
   ])("refuses %s before any call", async (_label, over) => {
     expect(await addFirstWeek(fake.client, { ...req(), ...over })).toEqual({ status: "invalid" });
     expect(fake.rpcCalls).toEqual([]);
+  });
+
+  it("every cap in tenths from 0.1 to 168 is sent (no float refusal)", async () => {
+    answer("bill_add_first_week", { status: "exists", line_id: LINE });
+    const caps = Array.from({ length: 1680 }, (_, i) => Number(((i + 1) / 10).toFixed(1)));
+    for (const maxHours of caps) await addFirstWeek(fake.client, { ...req(), terms: { ...currentTerms(), maxHours } });
+    expect(fake.rpcCalls.map((c) => (c.args as { p_max_hours: number }).p_max_hours)).toEqual(caps);
   });
 
   it("an RPC error or a throw → error, logged by code only", async () => {
