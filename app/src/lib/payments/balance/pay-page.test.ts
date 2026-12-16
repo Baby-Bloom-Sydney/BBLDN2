@@ -154,7 +154,7 @@ describe("readPayPage — the stored intent", () => {
     ["processing", { status: "processing" }, "processing"],
     ["cancelled", { status: "canceled" }, "invalid"],
     ["of another amount", { amount: DUE + 1 }, "invalid"],
-    ["in another currency", { currency: "aud" }, "invalid"],
+    ["in another currency", { currency: "usd" }, "invalid"],
     ["carrying another bill's marker", { metadata: { bb_balance_bill: "f0700000-0000-4000-8000-000000000999" } }, "invalid"],
     ["without a client secret", { client_secret: null }, "error"],
   ])("an intent %s → %s", async (_why, over, kind) => {

@@ -36,7 +36,7 @@ export interface BalancePayClientProps {
   readonly code: string;
   readonly publishableKey: string;
   readonly clientSecret: string;
-  /** "£790.00" style, from `amountLine`. */
+  /** The amount in pounds, from `amountLine`. */
   readonly amount: string;
   /** "Pay <amount>", from `payButton`. */
   readonly payLabel: string;
