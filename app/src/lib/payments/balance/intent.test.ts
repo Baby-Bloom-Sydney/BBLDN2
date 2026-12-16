@@ -162,33 +162,33 @@ describe("ensureBalanceIntent — a new intent", () => {
 });
 
 describe("confirmOffSession", () => {
-  it("confirms the stored intent off-session with the saved card and its own key", async () => {
+  it("confirms the stored intent off-session with the saved card, keyed by the intent and the press", async () => {
     stripe.piConfirm.mockResolvedValue(intent({ status: "succeeded", amount_received: DUE }));
-    const got = await confirmOffSession(intent() as never, "pm_card_visa");
-    expect(stripe.piConfirm).toHaveBeenCalledWith(PI, { payment_method: "pm_card_visa", off_session: true }, { idempotencyKey: `balance-confirm-${PI}` });
+    const got = await confirmOffSession(intent() as never, "pm_card_visa", "press-1");
+    expect(stripe.piConfirm).toHaveBeenCalledWith(PI, { payment_method: "pm_card_visa", off_session: true }, { idempotencyKey: `balance-confirm-${PI}-press-1` });
     expect(got).toEqual({ kind: "result", intent: intent({ status: "succeeded", amount_received: DUE }) });
   });
 
   it("authentication_required → that reason, with Stripe's intent", async () => {
     stripe.piConfirm.mockRejectedValue(cardError("authentication_required"));
-    const got = await confirmOffSession(intent() as never, "pm_x");
+    const got = await confirmOffSession(intent() as never, "pm_x", "press-1");
     expect(got).toEqual({ kind: "card_error", reason: "authentication_required", intent: intent({ last_payment_error: { code: "authentication_required" } }) });
   });
 
   it("any other card error → card_declined", async () => {
     stripe.piConfirm.mockRejectedValue(cardError("card_declined"));
-    const got = await confirmOffSession(intent() as never, "pm_x");
+    const got = await confirmOffSession(intent() as never, "pm_x", "press-1");
     expect(got.kind === "card_error" && got.reason).toBe("card_declined");
   });
 
   it("a card error without an intent object still answers its reason", async () => {
     stripe.piConfirm.mockRejectedValue(cardError("expired_card", null));
-    expect(await confirmOffSession(intent() as never, "pm_x")).toEqual({ kind: "card_error", reason: "card_declined", intent: null });
+    expect(await confirmOffSession(intent() as never, "pm_x", "press-1")).toEqual({ kind: "card_error", reason: "card_declined", intent: null });
   });
 
   it("anything else → other (try again)", async () => {
     stripe.piConfirm.mockRejectedValue(Object.assign(new Error("down"), { type: "StripeAPIError" }));
-    expect(await confirmOffSession(intent() as never, "pm_x")).toEqual({ kind: "other" });
+    expect(await confirmOffSession(intent() as never, "pm_x", "press-1")).toEqual({ kind: "other" });
   });
 });
 

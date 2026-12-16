@@ -4,12 +4,14 @@
  * 1. `bill_claim('charge')` → `charging` (approved, due > 0, no charge started, a saved card), or its refusal.
  * 2. The bill's one PaymentIntent (`ensureBalanceIntent`): the stored one or a new one, its amount = `bill_due_pence`.
  *    One Stripe already shows a result for (an earlier attempt) is recorded as it stands, never confirmed again.
- * 3. `confirmOffSession` with the saved card, then Stripe's own reply is recorded through `recordResult`:
+ * 3. `confirmOffSession` with the saved card and this press's own id in its key, then Stripe's own reply is recorded
+ *    through `recordResult`:
  *    - succeeded → paid (the webhook is a second path; `already` is still paid);
  *    - a card error (402) → failed with its reason (R6), then the link flow's one email (R7);
  *    - processing → left `charging`; the panel's check (reconcile) records it later;
  *    - anything else → the intent is retrieved and what Stripe says is recorded; with no result, the claim is
- *      released and the answer is "Could not start the charge — try again". A retry re-confirms the same intent.
+ *      released and the answer is "Could not start the charge — try again". A retry re-confirms the same intent, with a
+ *      new press id, so Stripe is asked again.
  * 4. A reply Stripe gave that the bill couldn't record → `not_recorded`, the claim kept: the panel's check records it
  *    on the next load. No email goes out for a failure that isn't recorded, so the panel's "Email payment link" stays
  *    the one way to send it.
@@ -19,6 +21,7 @@
  * BB-wave2-231126/07-build, 2026-12-16.
  */
 
+import { randomUUID } from "node:crypto";
 import type Stripe from "stripe";
 import type { AdminProof } from "@/lib/calls/admin-proof";
 import { logFailure, type AdminClient } from "@/lib/cohorts/db";
@@ -79,7 +82,7 @@ async function recheck(c: Charging, pi: Stripe.PaymentIntent): Promise<ChargeOut
 }
 
 async function confirmAndRecord(c: Charging, pi: Stripe.PaymentIntent, paymentMethodId: string): Promise<ChargeOutcome> {
-  const confirmed = await confirmOffSession(pi, paymentMethodId);
+  const confirmed = await confirmOffSession(pi, paymentMethodId, randomUUID());
   if (confirmed.kind === "other") return recheck(c, pi);
   if (confirmed.kind === "card_error") {
     const fromStripe = confirmed.intent === null ? null : stripeResultOf(confirmed.intent);

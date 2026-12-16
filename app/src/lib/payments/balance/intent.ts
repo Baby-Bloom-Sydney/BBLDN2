@@ -13,7 +13,9 @@
  * - The calculation's key (`balance-tax-<bill>`) keeps a retried create on the same calculation, so the intent's key
  *   is never reused with other parameters.
  *
- * `confirmOffSession` confirms the stored intent with the saved card, off-session, key `balance-confirm-<pi>`.
+ * `confirmOffSession` confirms the stored intent with the saved card, off-session, key `balance-confirm-<pi>-<press>`:
+ *   one key per Charge press, so the SDK's retries within a press reuse it and a press after a release asks Stripe
+ *   again instead of getting a saved answer back. A second payment is stopped by the one intent and the claim.
  * `reasonOf` maps an error on `error.code` (R6): `authentication_required` → that; any other card error →
  * `card_declined`; anything else → null ("Could not start the charge — try again").
  *
@@ -173,13 +175,13 @@ function intentOf(error: unknown): Stripe.PaymentIntent | null {
   return typeof pi === "object" && pi !== null && typeof (pi as { readonly id?: unknown }).id === "string" ? (pi as Stripe.PaymentIntent) : null;
 }
 
-/** Confirms the stored intent off-session with the saved card. Never throws. */
-export async function confirmOffSession(pi: Stripe.PaymentIntent, paymentMethodId: string): Promise<ConfirmResult> {
+/** Confirms the stored intent off-session with the saved card, keyed by the intent and the press. Never throws. */
+export async function confirmOffSession(pi: Stripe.PaymentIntent, paymentMethodId: string, pressId: string): Promise<ConfirmResult> {
   try {
     const confirmed = await getStripeClient().paymentIntents.confirm(
       pi.id,
       { payment_method: paymentMethodId, off_session: true },
-      { idempotencyKey: `balance-confirm-${pi.id}` },
+      { idempotencyKey: `balance-confirm-${pi.id}-${pressId}` },
     );
     return { kind: "result", intent: confirmed };
   } catch (thrown) {

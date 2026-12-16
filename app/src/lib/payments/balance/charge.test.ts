@@ -14,13 +14,14 @@ const m = vi.hoisted(() => ({
   confirmOffSession: vi.fn(),
   emailBillLink: vi.fn(),
   retrieve: vi.fn(),
+  confirm: vi.fn(),
 }));
 vi.mock("./store", () => ({ claimBill: m.claimBill, recordResult: m.recordResult, releaseClaim: m.releaseClaim }));
 vi.mock("./intent", async (original) => ({
   ...(await original<typeof import("./intent")>()), ensureBalanceIntent: m.ensureBalanceIntent, confirmOffSession: m.confirmOffSession,
 }));
 vi.mock("./email-link", () => ({ emailBillLink: m.emailBillLink }));
-vi.mock("@/lib/stripe/client", () => ({ getStripeClient: () => ({ paymentIntents: { retrieve: m.retrieve } }) }));
+vi.mock("@/lib/stripe/client", () => ({ getStripeClient: () => ({ paymentIntents: { retrieve: m.retrieve, confirm: m.confirm } }) }));
 
 import type { AdminProof } from "@/lib/calls/admin-proof";
 import type { AdminClient } from "@/lib/cohorts/db";
@@ -60,7 +61,7 @@ describe("chargeBill — success (4242)", () => {
     expect(await chargeBill(PROOF, ADMIN, PARENT)).toEqual({ status: "paid", pence: DUE });
     expect(m.claimBill).toHaveBeenCalledWith(PROOF, ADMIN, { parentUserId: PARENT, kind: "charge" });
     expect(m.ensureBalanceIntent).toHaveBeenCalledWith(ADMIN, { parentUserId: PARENT, billId: BILL, duePence: DUE, customerId: "cus_1", paymentIntentId: null });
-    expect(m.confirmOffSession).toHaveBeenCalledWith(pi(), "pm_card_visa");
+    expect(m.confirmOffSession).toHaveBeenCalledWith(pi(), "pm_card_visa", expect.any(String));
     expect(m.recordResult).toHaveBeenCalledWith(ADMIN, paidResult);
     expect(m.releaseClaim).not.toHaveBeenCalled();
     expect(m.emailBillLink).not.toHaveBeenCalled();
@@ -188,5 +189,35 @@ describe("chargeBill — refusals before any Stripe call", () => {
   it("a throw anywhere → error, never thrown", async () => {
     m.claimBill.mockRejectedValue(new Error("boom"));
     expect(await chargeBill(PROOF, ADMIN, PARENT)).toEqual({ status: "error" });
+  });
+});
+
+describe("chargeBill — the confirm's key, one per press", () => {
+  const keyOf = (call: unknown[]): string => (call[2] as { idempotencyKey: string }).idempotencyKey;
+
+  beforeEach(async () => {
+    const { confirmOffSession } = await vi.importActual<typeof import("./intent")>("./intent");
+    m.confirmOffSession.mockImplementation(confirmOffSession);
+    m.recordResult.mockResolvedValue({ status: "paid", parentUserId: PARENT });
+  });
+
+  it("one press passes one key to the confirm call", async () => {
+    m.confirm.mockResolvedValue(succeeded());
+    expect(await chargeBill(PROOF, ADMIN, PARENT)).toEqual({ status: "paid", pence: DUE });
+    expect(m.confirm).toHaveBeenCalledTimes(1);
+    expect(keyOf(m.confirm.mock.calls[0])).toMatch(/^balance-confirm-pi_1-[0-9a-f-]{36}$/);
+  });
+
+  it("a press after a release passes a new key, so Stripe is asked again rather than replaying the first answer", async () => {
+    m.confirm.mockRejectedValueOnce(Object.assign(new Error("api error"), { type: "StripeAPIError", statusCode: 500 }));
+    m.retrieve.mockResolvedValue(pi());
+    expect(await chargeBill(PROOF, ADMIN, PARENT)).toEqual({ status: "try_again" });
+    expect(m.releaseClaim).toHaveBeenCalledTimes(1);
+    m.confirm.mockResolvedValueOnce(succeeded());
+    expect(await chargeBill(PROOF, ADMIN, PARENT)).toEqual({ status: "paid", pence: DUE });
+    const [first, second] = m.confirm.mock.calls.map(keyOf);
+    expect(first.startsWith("balance-confirm-pi_1-")).toBe(true);
+    expect(second.startsWith("balance-confirm-pi_1-")).toBe(true);
+    expect(second).not.toBe(first);
   });
 });
