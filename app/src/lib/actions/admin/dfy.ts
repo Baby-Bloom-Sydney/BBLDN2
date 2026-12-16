@@ -126,8 +126,9 @@ export async function createDfyPaymentLink(
   }
   // Brief 03: while the deposit link is on, a deposit is taken only through it (plan 03 row A3).
   if (preset === "deposit" && depositLinkEnabled()) return { success: false, error: "use_deposit_link" };
-  // Plan 07 row B10: while the balance switch is on, the balance is taken only through the Bill panel.
-  if (preset === "balance-after-week-1" && balanceEnabled()) return { success: false, error: "use_balance_panel" };
+  // Plan 07 row B10: while the balance switch is on, the balance is taken only through the Bill panel. A custom link
+  // counts as the bill too (`dfy-webhook.ts`), so it is refused as well (07a handoff 7; brief §4.6).
+  if (preset !== "deposit" && balanceEnabled()) return { success: false, error: "use_balance_panel" };
 
   try {
     const admin = createAdminClient();

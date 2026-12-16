@@ -252,18 +252,19 @@ describe("createDfyPaymentLink while the deposit link is on", () => {
 });
 
 // Plan 07 row B10: while the balance switch is on, the old Balance preset is refused before any read or Stripe
-// call (the Bill panel takes the balance); Deposit and Custom are exactly as with it off.
+// call (the Bill panel takes the balance); so is Custom, which the webhook also counts as the bill (07a handoff 7;
+// brief §4.6 "The flag-off path keeps it"). Deposit is exactly as with it off.
 describe("createDfyPaymentLink while the balance switch is on", () => {
   const balanceOn = () => vi.stubEnv("DFY_SAVED_CARD_BALANCE_ENABLED", "true");
   afterEach(() => vi.unstubAllEnvs());
 
-  it("balance-after-week-1 → use_balance_panel, before any read, write or Stripe call", async () => {
+  it.each([
+    ["balance-after-week-1", { firstWeekWagesPence: 30_000 }],
+    ["custom", { customPence: 12_345 }],
+  ] as const)("%s → use_balance_panel, before any read, write or Stripe call", async (preset, opts) => {
     balanceOn();
     h.fake.reads.parent_subscriptions = sub({});
-    expect(await createDfyPaymentLink(PARENT, "balance-after-week-1", { firstWeekWagesPence: 30_000 })).toEqual({
-      success: false,
-      error: "use_balance_panel",
-    });
+    expect(await createDfyPaymentLink(PARENT, preset, opts)).toEqual({ success: false, error: "use_balance_panel" });
     expect(h.fake.ops).toHaveLength(0);
     expect(h.create).not.toHaveBeenCalled();
     expect(h.createCustomer).not.toHaveBeenCalled();
@@ -278,11 +279,8 @@ describe("createDfyPaymentLink while the balance switch is on", () => {
     });
   });
 
-  it("deposit and custom behave exactly as with it off (same result, same Stripe params)", async () => {
-    const runs = [
-      ["deposit", {}],
-      ["custom", { customPence: 12_345 }],
-    ] as const;
+  it("deposit behaves exactly as with it off (same result, same Stripe params)", async () => {
+    const runs = [["deposit", {}]] as const;
     for (const [preset, opts] of runs) {
       vi.unstubAllEnvs();
       h.fake.reads.parent_subscriptions = sub({ deposit_paid_at: null });

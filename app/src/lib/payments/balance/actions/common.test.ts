@@ -13,6 +13,7 @@ const h = vi.hoisted(() => ({
   clients: 0,
   clientThrows: false,
   revalidated: [] as string[],
+  revalidateThrows: false,
 }));
 vi.mock("@/lib/admin/require-admin", () => ({
   requireAdmin: async () => {
@@ -27,7 +28,12 @@ vi.mock("@/lib/supabase/admin", () => ({
     return { tag: "client" };
   },
 }));
-vi.mock("next/cache", () => ({ revalidatePath: (p: string) => h.revalidated.push(p) }));
+vi.mock("next/cache", () => ({
+  revalidatePath: (p: string) => {
+    if (h.revalidateThrows) throw new Error("revalidate failed");
+    h.revalidated.push(p);
+  },
+}));
 
 import { isAdminProof } from "@/lib/calls/admin-proof";
 import { balanceFail, NO_INPUT, runBalanceAction, type BalanceActing } from "./common";
@@ -48,6 +54,7 @@ beforeEach(() => {
   h.clients = 0;
   h.clientThrows = false;
   h.revalidated = [];
+  h.revalidateThrows = false;
 });
 afterEach(() => {
   vi.unstubAllEnvs();
@@ -95,6 +102,12 @@ describe("runBalanceAction — R1 order", () => {
     const body = async () => balanceFail("approved");
     await expect(runBalanceAction("t", PARENT, { note: "x" }, schema, body)).resolves.toEqual({ ok: false, error: "approved" });
     expect(h.revalidated).toEqual([PANEL_PATH]);
+  });
+
+  it("a revalidate that throws never replaces the body's answer (a charge already taken stays reported)", async () => {
+    h.revalidateThrows = true;
+    const got = await runBalanceAction("test", PARENT, { note: "x" }, schema, async () => ({ ok: true as const, status: "paid" }));
+    expect(got).toEqual({ ok: true, status: "paid" });
   });
 
   it("a throw in the body → error, logged by code only, and the page revalidated", async () => {

@@ -98,6 +98,13 @@ describe("emailBillLink — refusals and failures", () => {
     expect(m.sendLinkEmail).not.toHaveBeenCalled();
   });
 
+  it.each(["amount_mismatch", "unknown_intent", "error"])("the stored intent already succeeded but recording answers %s → not_recorded, no email", async (status) => {
+    m.ensureBalanceIntent.mockResolvedValue({ status: "ready", intent: pi({ status: "succeeded", amount_received: DUE }) });
+    m.recordResult.mockResolvedValue({ status });
+    expect(await emailBillLink(PROOF, ADMIN, PARENT)).toEqual({ status: "not_recorded" });
+    expect(m.sendLinkEmail).not.toHaveBeenCalled();
+  });
+
   it("the stored intent already succeeded → recorded as paid, no email", async () => {
     m.ensureBalanceIntent.mockResolvedValue({ status: "ready", intent: pi({ status: "succeeded", amount_received: DUE }) });
     m.recordResult.mockResolvedValue({ status: "paid", parentUserId: PARENT });

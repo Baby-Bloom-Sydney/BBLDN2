@@ -59,6 +59,15 @@ export async function runBalanceAction<S extends z.ZodType, T>(
     logFailure(`balance action ${label}`, thrown);
     return balanceFail("error");
   } finally {
-    revalidatePath(`/admin/users/${parent.data}/subscription`);
+    revalidate(parent.data);
+  }
+}
+
+/** A revalidate that fails is logged, never thrown: it must not replace the body's answer (a charge already taken). */
+function revalidate(parentUserId: string): void {
+  try {
+    revalidatePath(`/admin/users/${parentUserId}/subscription`);
+  } catch (thrown) {
+    logFailure("balance action revalidate", thrown);
   }
 }
