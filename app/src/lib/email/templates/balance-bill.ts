@@ -7,7 +7,8 @@
  *   Money is written with `formatPence`, never typed here.
  * - One closing line by case: a saved card ("We'll take … from your Visa ending 4242 soon."), no card (a secure link
  *   follows), nothing to pay, or owed back. An owed-back bill's balance reads as a minus figure.
- * - Names, notes and the card brand are escaped; the subject carries the amount and no name. The brand is `SITE_NAME`.
+ * - Names, notes and the card brand are escaped; the subject carries the amount and no name (an owed-back bill's
+ *   subject names the amount back). The brand is `SITE_NAME`.
  *
  * BB-wave2-231126/07-build, 2026-12-16.
  */
@@ -99,5 +100,11 @@ export function balanceBillEmail(params: BalanceBillEmailParams): EmailTemplate 
   </div>
 </div>
 </body></html>`;
-  return { subject: oneLine(`Your ${SITE_NAME} bill: ${formatPence(params.duePence)}`), html };
+  return { subject: oneLine(subjectOf(params)), html };
+}
+
+/** The amount in the subject: what is due, or for an owed-back bill what comes back. */
+function subjectOf(p: BalanceBillEmailParams): string {
+  if (p.owedBackPence > 0) return `Your ${SITE_NAME} bill: ${formatPence(p.owedBackPence)} back to you`;
+  return `Your ${SITE_NAME} bill: ${formatPence(p.duePence)}`;
 }

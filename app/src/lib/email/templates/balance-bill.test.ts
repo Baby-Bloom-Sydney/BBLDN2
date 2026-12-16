@@ -37,6 +37,14 @@ describe("balanceBillEmail — subject and frame", () => {
     expect(subject).not.toMatch(/Olivia|Sophie|[\r\n]/);
   });
 
+  it.each([
+    ["due", base(), `Your ${SITE_NAME} bill: £790.00`],
+    ["nothing to pay", base({ duePence: 0, firstWeek: { hours: 37.5, pence: 75_000 } }), `Your ${SITE_NAME} bill: £0.00`],
+    ["owed back", base({ duePence: 0, owedBackPence: 15_000, firstWeek: { hours: 37.5, pence: 75_000 } }), `Your ${SITE_NAME} bill: £150.00 back to you`],
+  ])("the subject by case: %s", (_case, params, expected) => {
+    expect(balanceBillEmail(params).subject).toBe(expected);
+  });
+
   it("the shared header and the client footer; no link but the footer's legal links", () => {
     const { html } = balanceBillEmail(base());
     expect(html).toContain(emailHeader());
