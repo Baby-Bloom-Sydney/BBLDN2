@@ -21,7 +21,7 @@ import type { BillView } from "@/lib/payments/balance/view";
 
 const MINUS = "−";
 const GUARANTEES_HREF = "/admin/guarantees";
-/** "£0", as the brief's "Close bill at £0" writes it. */
+/** Zero pounds with no pence, as the brief's "Close bill at …" button writes it. */
 const ZERO = new Intl.NumberFormat(APP_LOCALE, { style: "currency", currency: PRICES.currency.toUpperCase(), maximumFractionDigits: 0 }).format(0);
 
 export interface ModelLine {

@@ -6,7 +6,7 @@
  *   amount (its hours shown capped, as the amount was made), each goodwill line, and the due or owed-back figure.
  *   Money is written with `formatPence`, never typed here.
  * - One closing line by case: a saved card ("We'll take … from your Visa ending 4242 soon."), no card (a secure link
- *   follows), £0, or owed back. An owed-back bill's balance reads as a minus figure.
+ *   follows), nothing to pay, or owed back. An owed-back bill's balance reads as a minus figure.
  * - Names, notes and the card brand are escaped; the subject carries the amount and no name. The brand is `SITE_NAME`.
  *
  * BB-wave2-231126/07-build, 2026-12-16.
