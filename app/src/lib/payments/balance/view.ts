@@ -4,8 +4,9 @@
  * 1. The Stripe check (`reconcileBill`, handoff 1) runs first, so the panel shows what Stripe says.
  * 2. `readBillPanel` (07a): the bill, its lines, the check-ins, the saved card's brand and last four, 06's hours.
  * 3. What the panel shows beside it, which `readBillPanel` doesn't read:
- *    - the nannies' names, by nanny id: the first-week line's ("waiting for Sophie's first-week invoice"), each
- *      goodwill line's, and the confirmed placement's ("Confirmed nanny", "First week not covered");
+ *    - the nannies' names, by nanny id: the first-week placement's nanny ("waiting for Sophie's first-week invoice";
+ *      07a's first-week line carries only its placement), each goodwill line's, and the confirmed placement's
+ *      ("Confirmed nanny", "First week not covered");
  *    - the estimate's hours: the first-week placement's position hours, capped by the bill's own terms.
  *
  * Any read that fails or doesn't fit fails the whole view (`error`, logged by code only): the panel says "couldn't
@@ -34,6 +35,8 @@ export interface BillView {
   readonly panel: BillPanel;
   /** By nanny id. */
   readonly nannies: Readonly<Record<string, NannyName>>;
+  /** The first-week placement's nanny (the first-week line carries only its placement). */
+  readonly firstWeekNannyId: string | null;
   /** The confirmed placement's nanny, once approved. */
   readonly confirmedNannyId: string | null;
   /** The estimate's hours (the first-week placement's position, capped); null with none to use. */
@@ -108,12 +111,14 @@ async function viewOf(admin: AdminClient, panel: BillPanel, check: ReconcileOutc
   const firstWeekPlacement = panel.lines.find((l) => l.kind === "first_week")?.placementId ?? null;
   const confirmedPlacement = panel.bill?.confirmedPlacementId ?? null;
   const placements = await readPlacements(admin, unique([firstWeekPlacement, confirmedPlacement]));
+  const firstWeek = placements.find((p) => p.id === firstWeekPlacement);
+  const firstWeekNannyId = firstWeek?.nanny_id ?? null;
   const confirmedNannyId = placements.find((p) => p.id === confirmedPlacement)?.nanny_id ?? null;
   const [nannies, estimate] = await Promise.all([
-    readNames(admin, unique([...panel.lines.map((l) => l.nannyId), confirmedNannyId])),
-    readEstimate(admin, panel, placements.find((p) => p.id === firstWeekPlacement)),
+    readNames(admin, unique([...panel.lines.map((l) => l.nannyId), firstWeekNannyId, confirmedNannyId])),
+    readEstimate(admin, panel, firstWeek),
   ]);
-  return Object.freeze({ panel, nannies: Object.freeze(nannies), confirmedNannyId, estimateHours: estimate, check });
+  return Object.freeze({ panel, nannies: Object.freeze(nannies), firstWeekNannyId, confirmedNannyId, estimateHours: estimate, check });
 }
 
 /** The Bill panel's view: Stripe checked, then the panel and its names. Never throws. */

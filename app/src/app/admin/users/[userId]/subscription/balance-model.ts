@@ -78,6 +78,8 @@ const isApproved = (bill: Bill | null): bill is Bill & { readonly approvedAt: st
 const firstLineOf = (panel: BillPanel): BillLine | undefined => panel.lines.find((l) => l.kind === "first_week");
 const goodwillOf = (panel: BillPanel): readonly BillLine[] => panel.lines.filter((l) => l.kind === "goodwill");
 const nameOf = (view: BillView, nannyId: string | null) => (nannyId === null ? undefined : view.nannies[nannyId]);
+/** The first-week line carries only its placement; the view names that placement's nanny. */
+const firstWeekNanny = (view: BillView, line: BillLine) => nameOf(view, line.nannyId ?? view.firstWeekNannyId);
 
 /** The first week's hours as they stand: frozen after approval; before it, BAI's, else 06's invoice. */
 function hoursOf(panel: BillPanel, line: BillLine): Hours | null {
@@ -98,7 +100,7 @@ function sourceWords(view: BillView, line: BillLine, h: Hours): string {
   const invoiceSays = h.invoiceHours === null ? "" : ` · invoice says ${h.invoiceHours}`;
   if (h.source === "hand") return `entered by hand${invoiceSays}`;
   if (h.source === "edited") return `edited${invoiceSays}${line.editReason ? ` · ${line.editReason}` : ""}`;
-  const nanny = nameOf(view, line.nannyId);
+  const nanny = firstWeekNanny(view, line);
   return `from ${h.numbers.join(", ")}${nanny ? ` (${nanny.full})` : ""}`;
 }
 
@@ -110,7 +112,7 @@ function knownDetail(view: BillView, line: BillLine, h: Hours, terms: BillTerms)
 
 function waitingDetail(view: BillView, line: BillLine, terms: BillTerms): string {
   if (view.panel.firstWeek?.invoice.status === "read_failed") return "No first-week invoice yet — enter the hours";
-  const nanny = nameOf(view, line.nannyId);
+  const nanny = firstWeekNanny(view, line);
   const waiting = `waiting for ${nanny ? `${nanny.first}'s` : "the nanny's"} first-week invoice`;
   if (view.estimateHours === null) return waiting;
   const estimate = firstWeekPence(view.estimateHours, terms);

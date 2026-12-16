@@ -21,8 +21,9 @@ const AFTER_DUE = Date.parse("2027-02-16T12:00:00.000Z");
 const MINUS = "−";
 
 type Row = Record<string, unknown>;
+// The first-week line carries no nanny id (07a's SQL writes only its placement); the view names the placement's nanny.
 const firstLine = (over: Row = {}) => ({
-  id: FW, kind: "first_week", placementId: P1, nannyId: SOPHIE, hours: null, hoursSource: null, invoiceHours: null, invoiceNumbers: null,
+  id: FW, kind: "first_week", placementId: P1, nannyId: null, hours: null, hoursSource: null, invoiceHours: null, invoiceNumbers: null,
   editReason: null, amountPence: null, note: null, createdAt: "2027-02-05T10:00:00.000Z", ...over,
 });
 const goodwillLine = (over: Row = {}) => ({
@@ -46,7 +47,7 @@ const panel = (over: Partial<BillPanel> = {}): BillPanel => ({
 });
 const view = (p: Partial<BillPanel> = {}, over: Partial<BillView> = {}): BillView => ({
   panel: panel(p), nannies: { [SOPHIE]: { first: "Sophie", full: "Sophie Taylor" }, [MIA]: { first: "Mia", full: "Mia Jones" } },
-  confirmedNannyId: null, estimateHours: 25, check: "none", ...over,
+  firstWeekNannyId: SOPHIE, confirmedNannyId: null, estimateHours: 25, check: "none", ...over,
 });
 const approvedBill = (over: Row = {}) => bill({ approvedAt: "2027-02-15T12:00:00.000Z", confirmedPlacementId: P1, duePence: 79_000, owedBackPence: 0, ...over });
 const approvedView = (billOver: Row = {}, p: Partial<BillPanel> = {}) =>
@@ -88,6 +89,11 @@ describe("buildBalanceModel — placed, no first-week invoice yet", () => {
     expect(m.hours).toEqual({ mode: "enter", current: null });
     expect(m.checkinFrom).toBe("Check-in from 15 Feb 2027");
     expect(m.dueBadge).toBe(false);
+  });
+
+  it("no first-week nanny in the view → 'waiting for the nanny's first-week invoice'", () => {
+    const m = buildBalanceModel(view({}, { firstWeekNannyId: null, estimateHours: null }), BEFORE_DUE);
+    expect(m.lines[2].detail).toBe("waiting for the nanny's first-week invoice");
   });
 
   it("no hours on the position → no estimate and no balance", () => {

@@ -43,7 +43,7 @@ const AFTER_DUE = Date.parse("2027-02-16T12:00:00.000Z");
 
 type Row = Record<string, unknown>;
 const firstLine = (over: Row = {}) => ({
-  id: "d0700000-0000-4000-8000-000000000095", kind: "first_week", placementId: P1, nannyId: SOPHIE, hours: null, hoursSource: null,
+  id: "d0700000-0000-4000-8000-000000000095", kind: "first_week", placementId: P1, nannyId: null, hours: null, hoursSource: null,
   invoiceHours: null, invoiceNumbers: null, editReason: null, amountPence: null, note: null, createdAt: "2027-02-05T10:00:00.000Z", ...over,
 });
 const goodwill = { ...firstLine(), id: GW, kind: "goodwill", placementId: null, nannyId: null, amountPence: 30_000, note: "Mia's first week" };
@@ -65,7 +65,8 @@ const panel = (over: Partial<BillPanel> = {}): BillPanel => ({
 });
 const ok = (p: Partial<BillPanel> = {}, over: Partial<BillView> = {}): BillViewResult => ({
   status: "ok",
-  view: { panel: panel(p), nannies: { [SOPHIE]: { first: "Sophie", full: "Sophie Taylor" } }, confirmedNannyId: null, estimateHours: 25, check: "none", ...over },
+  view: { panel: panel(p), nannies: { [SOPHIE]: { first: "Sophie", full: "Sophie Taylor" } }, firstWeekNannyId: SOPHIE, confirmedNannyId: null, estimateHours: 25,
+    check: "none", ...over },
 });
 const approved = (billOver: Row = {}, p: Partial<BillPanel> = {}) =>
   ok({ bill: bill({ approvedAt: "2027-02-15T12:00:00.000Z", confirmedPlacementId: P1, duePence: 79_000, owedBackPence: 0, ...billOver }) as never,

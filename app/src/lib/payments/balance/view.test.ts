@@ -27,8 +27,9 @@ const SOPHIE_USER = "e1700000-0000-4000-8000-000000000101";
 const MIA_USER = "e1700000-0000-4000-8000-000000000102";
 const POSITION = "f1700000-0000-4000-8000-000000000001";
 
+// The first-week line carries no nanny id (07a's SQL writes only its placement); the nanny comes from the placement.
 const line = (over: Record<string, unknown>) => ({
-  id: "d0700000-0000-4000-8000-000000000001", kind: "first_week", placementId: P1, nannyId: SOPHIE, hours: null, hoursSource: null,
+  id: "d0700000-0000-4000-8000-000000000001", kind: "first_week", placementId: P1, nannyId: null, hours: null, hoursSource: null,
   invoiceHours: null, invoiceNumbers: null, editReason: null, amountPence: null, note: null, createdAt: "2027-02-01T10:00:00.000Z", ...over,
 });
 const bill = (over: Record<string, unknown> = {}) => ({
@@ -76,7 +77,10 @@ describe("readBillView", () => {
     const got = await readBillView(PROOF, fake.client, PARENT, NOW);
     expect(got).toEqual({
       status: "ok",
-      view: { panel: panel(), nannies: { [SOPHIE]: { first: "Sophie", full: "Sophie Taylor" } }, confirmedNannyId: null, estimateHours: 25, check: "none" },
+      view: {
+        panel: panel(), nannies: { [SOPHIE]: { first: "Sophie", full: "Sophie Taylor" } }, firstWeekNannyId: SOPHIE, confirmedNannyId: null,
+        estimateHours: 25, check: "none",
+      },
     });
   });
 
@@ -103,6 +107,7 @@ describe("readBillView", () => {
     const got = await readBillView(PROOF, fake.client, PARENT, NOW);
     expect(got.status === "ok" && got.view.nannies).toEqual({ [SOPHIE]: { first: "Sophie", full: "Sophie Taylor" }, [MIA]: { first: "Mia", full: "Mia" } });
     expect(got.status === "ok" && got.view.confirmedNannyId).toBe(MIA);
+    expect(got.status === "ok" && got.view.firstWeekNannyId).toBe(SOPHIE);
   });
 
   it("the Stripe check's answer rides along", async () => {

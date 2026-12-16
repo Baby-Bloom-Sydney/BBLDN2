@@ -30,7 +30,7 @@ const GOODWILL = 30_000;
 const DEPOSIT = 15_000;
 
 const line = (over: Record<string, unknown>) => ({
-  id: "d0700000-0000-4000-8000-000000000021", kind: "first_week", placementId: P1, nannyId: SOPHIE, hours: 28, hoursSource: "invoice",
+  id: "d0700000-0000-4000-8000-000000000021", kind: "first_week", placementId: P1, nannyId: null, hours: 28, hoursSource: "invoice",
   invoiceHours: 28, invoiceNumbers: ["INV-0003"], editReason: null, amountPence: FIRST_WEEK, note: null, createdAt: "2027-02-01T10:00:00.000Z", ...over,
 });
 const goodwill = line({ id: "d0700000-0000-4000-8000-000000000022", kind: "goodwill", placementId: null, nannyId: null, hours: null, hoursSource: null,
@@ -52,7 +52,7 @@ const due = TERMS.feePence - FIRST_WEEK - DEPOSIT;
 const approvedPanel = (over: Partial<BillPanel> = {}, billOver: Record<string, unknown> = {}) =>
   panel({ bill: bill({ approvedAt: "2027-02-15T12:00:00.000Z", confirmedPlacementId: P1, duePence: due, owedBackPence: 0, ...billOver }) as never, ...over });
 const view = (p: BillPanel, over: Partial<BillView> = {}): BillView => ({
-  panel: p, nannies: { [SOPHIE]: { first: "Sophie", full: "Sophie Taylor" } }, confirmedNannyId: SOPHIE, estimateHours: 25, check: "none", ...over,
+  panel: p, nannies: { [SOPHIE]: { first: "Sophie", full: "Sophie Taylor" } }, firstWeekNannyId: SOPHIE, confirmedNannyId: SOPHIE, estimateHours: 25, check: "none", ...over,
 });
 const approved = (over: Record<string, unknown> = {}) => ({
   status: "approved", duePence: due, owedBackPence: 0, firstWeekPence: FIRST_WEEK, confirmedPlacementId: P1, ...over,
