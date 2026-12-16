@@ -33,6 +33,13 @@ export type SavedPayResult = { readonly kind: SavedPayKind };
 
 const answer = (kind: SavedPayKind): SavedPayResult => Object.freeze({ kind });
 
+/** A bill with no intent to confirm: paid → `done`; a failed read → `try_again`; otherwise `invalid`. */
+const PAYABLE_ANSWER: Readonly<Record<"paid" | "invalid" | "error", SavedPayKind>> = Object.freeze({
+  paid: "done",
+  invalid: "invalid",
+  error: "try_again",
+});
+
 function codeOf(thrown: unknown): { readonly code: string } {
   const { type, code } = (typeof thrown === "object" && thrown !== null ? thrown : {}) as { type?: unknown; code?: unknown };
   return { code: typeof code === "string" ? code : typeof type === "string" ? type : "unknown" };
@@ -61,7 +68,7 @@ async function afterConfirm(admin: AdminClient, pi: Stripe.PaymentIntent): Promi
 async function confirmWithSaved(admin: AdminClient, bill: ProvenBill, pi: Stripe.PaymentIntent, pressId: string): Promise<SavedPayResult> {
   const saved = await readSavedCard(admin, bill.parentUserId);
   if (saved.status === "error") return answer("try_again");
-  if (saved.status === "none" || saved.card.customerId !== customerOf(pi)) return answer("invalid");
+  if (saved.status !== "found" || saved.card.customerId !== customerOf(pi)) return answer("invalid");
   try {
     const confirmed = await getStripeClient().paymentIntents.confirm(
       pi.id,
@@ -79,9 +86,7 @@ async function confirmWithSaved(admin: AdminClient, bill: ProvenBill, pi: Stripe
 export async function payWithSaved(admin: AdminClient, proof: BalanceFamilyProof, bill: ProvenBill, pressId: string): Promise<SavedPayResult> {
   if (!isUuid(pressId)) return answer("invalid");
   const payable = await payableIntent(proof, bill);
-  if (payable.kind === "paid") return answer("done");
-  if (payable.kind === "error") return answer("try_again");
-  if (payable.kind === "invalid") return answer("invalid");
+  if (payable.kind !== "intent") return answer(PAYABLE_ANSWER[payable.kind]);
   const pi = payable.intent;
   if (pi.status === "succeeded") {
     await recordFromStripe(admin, pi);

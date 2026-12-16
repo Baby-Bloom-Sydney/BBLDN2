@@ -103,31 +103,31 @@ describe("payWithSaved", () => {
   });
 
   it.each([
-    ["a paid bill", async () => prove({ bill_paid_at: "2026-12-20T09:00:00.000Z", bill_charge_state: "paid" }), "done"],
-    ["a closed bill", async () => prove({ bill_paid_at: "2026-12-20T09:00:00.000Z", bill_charge_state: "closed" }), "invalid"],
-    ["a charging bill", async () => prove({ bill_charge_state: "charging" }), "invalid"],
-    ["no saved card", async () => {
+    ["a paid bill", async (): Promise<void> => prove({ bill_paid_at: "2026-12-20T09:00:00.000Z", bill_charge_state: "paid" }), "done"],
+    ["a closed bill", async (): Promise<void> => prove({ bill_paid_at: "2026-12-20T09:00:00.000Z", bill_charge_state: "closed" }), "invalid"],
+    ["a charging bill", async (): Promise<void> => prove({ bill_charge_state: "charging" }), "invalid"],
+    ["no saved card", async (): Promise<void> => {
       fake.reads.family_saved_cards = null;
     }, "invalid"],
-    ["a saved card on another customer", async () => {
+    ["a saved card on another customer", async (): Promise<void> => {
       fake.reads.family_saved_cards = { brand: "visa", last4: "4242", stripe_payment_method_id: PM, stripe_customer_id: "cus_OTHER" };
     }, "invalid"],
-    ["a card read that fails", async () => {
+    ["a card read that fails", async (): Promise<void> => {
       fake.readErrors.family_saved_cards = { message: "x" };
     }, "try_again"],
-    ["an intent that doesn't fit the bill", async () => {
+    ["an intent that doesn't fit the bill", async (): Promise<void> => {
       stripe.piRetrieve.mockResolvedValue(intent({ amount: 1 }));
     }, "invalid"],
-    ["a cancelled intent", async () => {
+    ["a cancelled intent", async (): Promise<void> => {
       stripe.piRetrieve.mockResolvedValue(intent({ status: "canceled" }));
     }, "invalid"],
-    ["an intent already processing", async () => {
+    ["an intent already processing", async (): Promise<void> => {
       stripe.piRetrieve.mockResolvedValue(intent({ status: "processing" }));
     }, "done"],
-    ["Stripe unreachable on the read", async () => {
+    ["Stripe unreachable on the read", async (): Promise<void> => {
       stripe.piRetrieve.mockRejectedValue(new Error("down"));
     }, "try_again"],
-    ["a press id that isn't one", async () => undefined, "invalid", "not-a-uuid"],
+    ["a press id that isn't one", async (): Promise<void> => undefined, "invalid", "not-a-uuid"],
   ])("%s → %s, with no confirm", async (_why, setUp, kind, press = PRESS) => {
     await setUp();
     expect(await payWithSaved(fake.client, proof, bill, press)).toEqual({ kind });
