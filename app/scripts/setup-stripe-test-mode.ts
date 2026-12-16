@@ -106,6 +106,8 @@ export const WEBHOOK_EVENTS = [
   "invoice.payment_failed",
   "payment_intent.payment_failed",
   "charge.refunded",
+  // Brief 07: the balance bill's own PaymentIntent (marked) is recorded on success.
+  "payment_intent.succeeded",
 ] as const satisfies readonly Stripe.WebhookEndpointCreateParams.EnabledEvent[];
 
 const WEBHOOK_ROLE = "main";
