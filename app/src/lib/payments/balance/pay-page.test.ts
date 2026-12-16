@@ -190,6 +190,18 @@ describe("readPayPage — an expiring calculation (R5, the 7-day row)", () => {
     stripe.refreshTax.mockResolvedValue({ status });
     expect(await readPayPage(fake.client, proof, bill, NOW)).toEqual({ kind: "error" });
   });
+
+  it.each(["mismatch", "error"])("a refresh that answers %s while the calculation has hours left → the page, on it", async (status) => {
+    await prove({ bill_tax_calculation_expires_at: "2026-12-23T22:00:00.000Z" });
+    stripe.refreshTax.mockResolvedValue({ status });
+    expect(await readPayPage(fake.client, proof, bill, NOW)).toMatchObject({ kind: "pay", clientSecret: SECRET });
+  });
+
+  it("an expiry that can't be read, and a refresh that fails → error", async () => {
+    await prove({ bill_tax_calculation_expires_at: "not a date" });
+    stripe.refreshTax.mockResolvedValue({ status: "error" });
+    expect(await readPayPage(fake.client, proof, bill, NOW)).toEqual({ kind: "error" });
+  });
 });
 
 describe("readPayDone — records what Stripe says (07b §10 item 6)", () => {

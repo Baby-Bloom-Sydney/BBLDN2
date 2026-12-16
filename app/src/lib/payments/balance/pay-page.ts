@@ -10,10 +10,10 @@
  * - What Stripe shows (succeeded, or a failed attempt) is recorded through `recordResult` (handoff 1). A success the
  *   bill can't record is still "paid" for the family, since the money moved; it is logged `not_recorded` for BAI, and
  *   the dossier's check (07b `reconcile.ts`) asks Stripe again.
- * - `readPayPage`: an expiring calculation is refreshed first (R5, `tax-refresh.ts`); then the client gets the
- *   intent's client secret, the amount, the saved card's brand and last four (only when that card is on the intent's
- *   customer, so its button can work) and the confirmed nanny's first name (wording D). Never the intent's id, the
- *   customer or the card's payment method.
+ * - `readPayPage`: an expiring calculation is refreshed first (R5, `tax-refresh.ts`; kept if that fails while it has
+ *   hours left); then the client gets the intent's client secret, the amount, the saved card's brand and last four
+ *   (only when that card is on the intent's customer, so its button can work) and the confirmed nanny's first name
+ *   (wording D). Never the intent's id, the customer or the card's payment method.
  * - `readPayDone`: succeeded → `done`; processing → `processing`; any other open state → `back` to the page.
  *
  * Never throws. Failures are logged by code only. Server-only, deliberately NOT `"use server"`.
@@ -151,13 +151,23 @@ function customerOf(pi: Stripe.PaymentIntent): string | null {
   return typeof pi.customer === "string" ? pi.customer : pi.customer?.id ?? null;
 }
 
-/** R5: an expiring calculation made again on the same intent; null when it can't be. */
+/** The stored calculation's expiry is readable and still ahead: Stripe will still record the VAT from it. */
+function stillValid(expiresAt: string | null, now: Date): boolean {
+  const at = expiresAt === null ? Number.NaN : Date.parse(expiresAt);
+  return Number.isFinite(at) && at > now.getTime();
+}
+
+/**
+ * R5: an expiring calculation made again on the same intent. A refresh that fails while the stored calculation has
+ * hours left keeps the intent as it is (the refresh runs a day early); null only when it has expired or can't be read.
+ */
 async function withFreshTax(admin: AdminClient, bill: ProvenBill, pi: Stripe.PaymentIntent, now: Date): Promise<Stripe.PaymentIntent | null> {
   if (!needsTaxRefresh(bill.taxExpiresAt, now)) return pi;
   const refreshed = await refreshTax(admin, {
     parentUserId: bill.parentUserId, billId: bill.billId, duePence: pi.amount, intent: pi, oldCalculationId: bill.taxCalculationId,
   });
-  return refreshed.status === "refreshed" ? refreshed.intent : null;
+  if (refreshed.status === "refreshed") return refreshed.intent;
+  return stillValid(bill.taxExpiresAt, now) ? pi : null;
 }
 
 async function payState(admin: AdminClient, bill: ProvenBill, found: Stripe.PaymentIntent, now: Date): Promise<PayPageState> {
