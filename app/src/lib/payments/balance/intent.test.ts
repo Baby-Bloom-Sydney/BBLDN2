@@ -120,6 +120,12 @@ describe("ensureBalanceIntent — a new intent", () => {
     expect(stripe.piCreate).not.toHaveBeenCalled();
   });
 
+  it("a calculation with no id → error, and no intent is made", async () => {
+    stripe.taxCreate.mockResolvedValue({ id: null, amount_total: DUE, expires_at: EXPIRES });
+    expect(await ensureBalanceIntent(fake.client, request())).toEqual({ status: "error" });
+    expect(stripe.piCreate).not.toHaveBeenCalled();
+  });
+
   it("another intent already stored → that one, retrieved and checked", async () => {
     fake.rpcResults.bill_store_intent = { data: { status: "conflict", payment_intent_id: "pi_OTHER" }, error: null };
     stripe.piRetrieve.mockResolvedValue(intent({ id: "pi_OTHER" }));

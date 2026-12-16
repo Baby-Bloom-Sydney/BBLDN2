@@ -121,10 +121,15 @@ async function newIntent(admin: AdminClient, stripe: Stripe, req: IntentRequest)
     logFailure(LABEL, { code: "tax_total_mismatch" });
     return MISMATCH;
   }
-  const pi = await createIntent(stripe, req, calc.id);
+  if (calc.id === null) {
+    logFailure(LABEL, { code: "tax_calculation_without_id" });
+    return ERROR;
+  }
+  const calculationId = calc.id;
+  const pi = await createIntent(stripe, req, calculationId);
   const expires = calc.expires_at === null ? null : new Date(calc.expires_at * MS_PER_SECOND);
   const stored = await storeIntent(admin, {
-    parentUserId: req.parentUserId, paymentIntentId: pi.id, taxCalculationId: expires === null ? null : calc.id, taxExpiresAt: expires,
+    parentUserId: req.parentUserId, paymentIntentId: pi.id, taxCalculationId: expires === null ? null : calculationId, taxExpiresAt: expires,
   });
   if (stored.status === "stored") return verdict(pi, req);
   if (stored.status === "conflict") {
