@@ -1243,7 +1243,6 @@ async function _createPlacement(
   funnelLog("_createPlacement", requestId, `dfy access: ${dfyAccess}`, {
     placementId: placement.id,
   });
-  await onPlacement(adminClient, placement.id); // Brief 07: first-week line + estimate email; flag-gated, never throws
 
   // 7. Update parent cross-references
   const { error: parentRefErr } = await adminClient
@@ -1271,6 +1270,8 @@ async function _createPlacement(
       `[_createPlacement] Step 8 — failed to update nanny cross-refs:`,
       nannyRefErr.message,
     );
+
+  await onPlacement(adminClient, placement.id); // Brief 07: first-week line + estimate email; flag-gated, never throws (after steps 7–8)
 
   return { success: true, error: null, placementId: placement.id };
 }

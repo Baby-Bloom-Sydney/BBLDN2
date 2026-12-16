@@ -1,6 +1,6 @@
 /**
- * The placement hook (plan 07 R9, §0.1–0.2, §6). `_createPlacement` calls `onPlacement` once, right after
- * `openDfyAccess`; it never throws and never fails a placement.
+ * The placement hook (plan 07 R9, §0.1–0.2, §6). `_createPlacement` calls `onPlacement` once, after
+ * `openDfyAccess` and the cross-reference writes; it never throws and never fails a placement.
  *
  * - Flag off (`balanceEnabled()`) → returns before any read: today exactly.
  * - Flag on → the bill's first-week line with today's terms (`bill_add_first_week`; the bill keeps its own copy).

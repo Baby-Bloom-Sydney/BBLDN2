@@ -1,6 +1,6 @@
 /**
  * The placement path with brief 07's hook (plan 07 R9, row `first-week.ts`). `_createPlacement` calls `onPlacement`
- * once, right after `openDfyAccess`, with its admin client and the new placement's id. Flag off → no bill function is
+ * once, after `openDfyAccess` and the parent and nanny cross-references, with its admin client and the new placement's id. Flag off → no bill function is
  * called (today exactly). Flag on → the bill's first-week line is asked for; a store that throws still places.
  * Driven through `confirmPlacement` (Path A), with the same fakes as `position-funnel.placements.test.ts`.
  */
@@ -71,6 +71,17 @@ describe("_createPlacement — brief 07's hook", () => {
     expect(h.addFirstWeek).toHaveBeenCalledTimes(1);
     expect(h.addFirstWeek).toHaveBeenCalledWith(admin.client, expect.objectContaining({ parentUserId: PARENT, placementId: PLACEMENT }));
     expect(h.openDfyAccess).toHaveBeenCalledWith(admin.client, PLACEMENT);
+  });
+
+  it("flag on → the hook runs after the parent and nanny cross-references are written", async () => {
+    vi.stubEnv("DFY_SAVED_CARD_BALANCE_ENABLED", "true");
+    let updatedBefore: string[] = [];
+    h.addFirstWeek.mockImplementation(async () => {
+      updatedBefore = admin.ops.filter((o) => o.kind === "update").map((o) => o.table);
+      return { status: "exists", lineId: PLACEMENT };
+    });
+    expect(await confirmPlacement(REQUEST)).toEqual({ success: true, error: null });
+    expect(updatedBefore).toEqual(expect.arrayContaining(["parents", "nannies"]));
   });
 
   it("flag on, a store that throws → still placed, the error logged", async () => {
