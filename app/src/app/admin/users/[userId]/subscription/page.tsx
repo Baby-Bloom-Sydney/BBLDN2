@@ -13,10 +13,9 @@ import { wagesPenceFromSnapshot } from "@/lib/payments/dfy-access";
 import { cumulativeSpendPence } from "@/app/admin/subscriptions/types";
 import { cohortsEnabled } from "@/lib/features/flags";
 import { readCurrentCohortSummary } from "@/lib/cohorts/read";
-import { depositLinkEnabled } from "@/lib/features/flags";
+import { balanceEnabled, depositLinkEnabled } from "@/lib/features/flags";
 import { proveAdmin, type AdminProof } from "@/lib/calls/admin-proof";
 import { readDepositPanel, toClientPanel } from "@/lib/deposit/panel";
-import { balanceEnabled } from "@/lib/features/flags";
 
 /**
  * `/admin/users/[userId]/subscription` — full subscription dossier.
@@ -419,7 +418,6 @@ function computeCumulativeSpend(args: {
   });
 }
 
-/** 4c — `weekly_hours × hourly_rate` (rate in pounds) as pence, or null when either is missing. */
 /** Brief 07: the Bill panel's read and the time it used. Loaded only while the switch is on, so with it off the page
  *  imports nothing of the bill (P-23: today's page exactly). */
 async function readBill(proof: AdminProof, admin: ReturnType<typeof createAdminClient>, parentUserId: string): Promise<HeaderBill> {
@@ -428,6 +426,7 @@ async function readBill(proof: AdminProof, admin: ReturnType<typeof createAdminC
   return { result: await readBillView(proof, admin, parentUserId, now), nowMs: now.getTime() };
 }
 
+/** 4c — `weekly_hours × hourly_rate` (rate in pounds) as pence, or null when either is missing. */
 async function readPlacementWagesPence(
   admin: ReturnType<typeof createAdminClient>,
   placementId: string,

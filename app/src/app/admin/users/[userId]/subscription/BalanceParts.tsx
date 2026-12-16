@@ -92,20 +92,21 @@ export function HoursForm({ editor, pending, onSave }: {
   );
 }
 
-export function GoodwillForm({ pending, onAdd }: { readonly pending: boolean; readonly onAdd: (pence: number, note: string) => void }) {
+export function GoodwillForm({ pending, onAdd }: { readonly pending: boolean; readonly onAdd: (pence: number, note: string) => Promise<boolean> }) {
   const id = useId();
   const [amount, setAmount] = useState("");
   const [note, setNote] = useState("");
   const pence = poundsToPence(amount);
   const ready = pence !== null && pence > 0 && note.trim() !== "";
-  const add = () => {
+  /** The form clears only once the line is added; a refusal keeps what was typed. */
+  const add = async () => {
     if (!ready || pence === null) return;
-    onAdd(pence, note.trim());
+    if (!(await onAdd(pence, note.trim()))) return;
     setAmount("");
     setNote("");
   };
   return (
-    <form onSubmit={submitWith(add)} className="flex flex-wrap items-end gap-3">
+    <form onSubmit={submitWith(() => void add())} className="flex flex-wrap items-end gap-3">
       <div className="space-y-1">
         <Label htmlFor={`${id}-amount`} className="text-xs text-slate-600">Goodwill amount (£)</Label>
         <Input id={`${id}-amount`} inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} className={`w-28 ${FIELD}`} />
@@ -126,18 +127,18 @@ function NoteForm({ label, required, pending, onSubmit }: {
   readonly label: string;
   readonly required: boolean;
   readonly pending: boolean;
-  readonly onSubmit: (note: string | null) => void;
+  readonly onSubmit: (note: string | null) => Promise<boolean>;
 }) {
   const id = useId();
   const [note, setNote] = useState("");
   const ready = !required || note.trim() !== "";
-  const send = () => {
+  /** The note clears only once the check-in is recorded; a refusal keeps it. */
+  const send = async () => {
     if (!ready) return;
-    onSubmit(note.trim() === "" ? null : note.trim());
-    setNote("");
+    if (await onSubmit(note.trim() === "" ? null : note.trim())) setNote("");
   };
   return (
-    <form onSubmit={submitWith(send)} className="flex flex-wrap items-end gap-3">
+    <form onSubmit={submitWith(() => void send())} className="flex flex-wrap items-end gap-3">
       <div className="min-w-0 flex-1 space-y-1">
         <Label htmlFor={id} className="text-xs text-slate-600">{`Note: ${label.toLowerCase()}`}</Label>
         <Input id={id} value={note} maxLength={NOTE_MAX} onChange={(e) => setNote(e.target.value)} className={FIELD} />
@@ -155,7 +156,7 @@ const SIDES = [
 export function CheckinBlock({ checkins, pending, onRecord }: {
   readonly checkins: CheckinsModel;
   readonly pending: boolean;
-  readonly onRecord: (side: "family" | "nanny" | "not_happy", note: string | null) => void;
+  readonly onRecord: (side: "family" | "nanny" | "not_happy", note: string | null) => Promise<boolean>;
 }) {
   return (
     <div className="space-y-2" data-testid="bill-checkins">

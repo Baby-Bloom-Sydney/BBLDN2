@@ -142,6 +142,13 @@ describe("buildBalanceModel — placed, invoice in", () => {
     expect(m.total).toEqual({ label: "Balance", amount: "£600.00" });
   });
 
+  it("an invoice whose hours the bill can't take (37.33) → says so and asks for an edit, never 'waiting'", () => {
+    const m = buildBalanceModel(view({ firstWeek: invoice("found", 37.33) as never }), BEFORE_DUE);
+    expect(m.lines[2]).toMatchObject({ amount: null, detail: "invoice says 37.33 hrs — not in quarter hours; edit the hours, with a reason" });
+    expect(m.hours).toEqual({ mode: "edit", current: null });
+    expect(m.approve?.blockers).toContain("the first week's hours");
+  });
+
   it("edited 28 → 30 with a reason: £600.00, balance £750.00, the invoice's 28 beside it", () => {
     const m = buildBalanceModel(view({ firstWeek: invoice("found") as never, lines: [firstLine({ hours: 30, hoursSource: "edited", editReason: "Saturday too" }) as never] }), BEFORE_DUE);
     expect(m.lines[2]).toMatchObject({ amount: `${MINUS}£600.00`, detail: "30 hrs × £20.00 · edited · invoice says 28 · Saturday too" });
@@ -206,6 +213,18 @@ describe("buildBalanceModel — approved", () => {
   it("no saved card → 'Email payment link'", () => {
     const m = buildBalanceModel(approvedView({}, { card: null }), AFTER_DUE);
     expect(m.action).toEqual({ kind: "email_link", label: "Email payment link" });
+  });
+
+  it("paid by an old link (bill_paid_at, no charge of the panel's) → 'Paid by link · <date>' and no button", () => {
+    const m = buildBalanceModel(approvedView({ paidAt: "2027-02-16T09:00:00.000Z", paidPence: 79_000 }), AFTER_DUE);
+    expect(m.status).toBe("Paid by link · 16 Feb 2027");
+    expect(m.action).toBeNull();
+  });
+
+  it("paid by an old link before approval → 'Paid by link · <date>', no approve and no goodwill", () => {
+    const m = buildBalanceModel(view({ bill: bill({ paidAt: "2027-02-16T09:00:00.000Z", paidPence: 79_000 }) as never }), AFTER_DUE);
+    expect(m.status).toBe("Paid by link · 16 Feb 2027");
+    expect([m.action, m.approve, m.canAddGoodwill, m.dueBadge]).toEqual([null, null, false, false]);
   });
 
   it("charging → 'Charging…' and no button", () => {
@@ -294,6 +313,8 @@ describe("balanceMessage and resultNotice", () => {
     ["approved", "The bill is approved — its lines are locked."],
     ["invoice_found", "The first-week invoice is in — use Edit hours, with a reason."],
     ["not_admin", "Only an admin can do this."],
+    ["code_changed", "Another send got there first, so this email's link won't work — press Resend link."],
+    ["not_counted", "The link was emailed, but not counted — reload."],
     ["something_new", "Something went wrong — try again."],
   ])("%s → %s", (code, words) => {
     expect(balanceMessage(code)).toBe(words);

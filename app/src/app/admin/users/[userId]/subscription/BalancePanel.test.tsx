@@ -147,6 +147,39 @@ describe("BalancePanel — before approval", () => {
     expect(h.addBalanceGoodwill).toHaveBeenCalledWith(PARENT, { kind: "goodwill", pence: 30_000, note: "Mia's first week" });
   });
 
+  it("a refused goodwill line keeps what was typed; an added one clears the form", async () => {
+    h.addBalanceGoodwill.mockResolvedValueOnce({ ok: false, error: "approved" });
+    show(ok());
+    const amount = screen.getByLabelText("Goodwill amount (£)");
+    const reason = screen.getByLabelText("Goodwill reason");
+    await userEvent.type(amount, "300");
+    await userEvent.type(reason, "Mia's first week");
+    await userEvent.click(button("Add goodwill line"));
+    expect(await screen.findByRole("alert")).toHaveTextContent("The bill is approved — its lines are locked.");
+    expect([amount, reason].map((i) => (i as HTMLInputElement).value)).toEqual(["300", "Mia's first week"]);
+    await userEvent.click(button("Add goodwill line"));
+    expect(h.addBalanceGoodwill).toHaveBeenCalledTimes(2);
+    expect([amount, reason].map((i) => (i as HTMLInputElement).value)).toEqual(["", ""]);
+  });
+
+  it("a refused check-in keeps its note", async () => {
+    h.recordBalanceCheckin.mockResolvedValueOnce({ ok: false, error: "no_placement" });
+    show(ok(), AFTER_DUE);
+    const note = screen.getByLabelText("Note: checked in with the family");
+    await userEvent.type(note, "Going well");
+    await userEvent.click(button("Checked in with the family"));
+    expect(await screen.findByRole("alert")).toHaveTextContent("There's no current placement to check in on.");
+    expect((note as HTMLInputElement).value).toBe("Going well");
+  });
+
+  it("the hours field follows the bill after a refresh (an edit elsewhere, or the invoice arriving)", () => {
+    const { rerender } = show(ok({ firstWeek: noInvoice as never }));
+    expect((screen.getByLabelText("Hours for the first week") as HTMLInputElement).value).toBe("");
+    rerender(<BalancePanel parentUserId={PARENT} result={ok()} nowMs={BEFORE_DUE} />);
+    expect((screen.getByLabelText("Hours for the first week") as HTMLInputElement).value).toBe("28");
+    expect(screen.getByLabelText("Reason for the change")).toBeInTheDocument();
+  });
+
   it("Remove on a goodwill line sends its id; a refusal shows as an alert", async () => {
     h.removeBalanceLine.mockResolvedValue({ ok: false, error: "approved" });
     show(ok({ lines: [firstLine() as never, goodwill as never] }));
@@ -175,6 +208,14 @@ describe("BalancePanel — before approval", () => {
     expect(screen.getByText(/Checked in with the family · 15 Feb 2027 — Going well/)).toBeInTheDocument();
     await userEvent.click(button("Approve and send bill"));
     expect(h.approveBalance).toHaveBeenCalledWith(PARENT);
+  });
+
+  it("Approve's button is described by what it still needs; a done action moves focus to the Bill heading", async () => {
+    const { rerender } = show(ok(), AFTER_DUE);
+    expect(button("Approve and send bill")).toHaveAccessibleDescription("Needs: both check-ins.");
+    rerender(<BalancePanel parentUserId={PARENT} result={ok({ checkins: ticks as never })} nowMs={AFTER_DUE} />);
+    await userEvent.click(button("Approve and send bill"));
+    expect(screen.getByRole("heading", { name: "Bill" })).toHaveFocus();
   });
 
   it("approved but the email didn't go → said as an alert", async () => {
@@ -235,7 +276,7 @@ describe("BalancePanel — after approval", () => {
 
   it("paid → 'Paid £790.00 · 15 Feb 2027', no button", () => {
     show(approved({ chargeState: "paid", paidAt: "2027-02-15T13:00:00.000Z", paidPence: 79_000 }), AFTER_DUE);
-    expect(screen.getByTestId("balance-status")).toHaveTextContent("Paid £790.00 · 15 Feb 2027");
+    expect(screen.getByRole("status")).toHaveTextContent("Paid £790.00 · 15 Feb 2027");
     expect(screen.queryAllByRole("button")).toHaveLength(0);
   });
 

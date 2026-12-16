@@ -111,7 +111,10 @@ function knownDetail(view: BillView, line: BillLine, h: Hours, terms: BillTerms)
 }
 
 function waitingDetail(view: BillView, line: BillLine, terms: BillTerms): string {
-  if (view.panel.firstWeek?.invoice.status === "read_failed") return "No first-week invoice yet — enter the hours";
+  const invoice = view.panel.firstWeek?.invoice;
+  if (invoice?.status === "read_failed") return "No first-week invoice yet — enter the hours";
+  // 06's invoice is in, but its hours aren't ones the bill takes (`isBillHours`): BAI edits them, with a reason.
+  if (invoice?.status === "found") return `invoice says ${invoice.hours} hrs — not in quarter hours; edit the hours, with a reason`;
   const nanny = firstWeekNanny(view, line);
   const waiting = `waiting for ${nanny ? `${nanny.first}'s` : "the nanny's"} first-week invoice`;
   if (view.estimateHours === null) return waiting;
@@ -188,7 +191,7 @@ function checkinsOf(panel: BillPanel): CheckinsModel | null {
 
 function approveOf(view: BillView, nowMs: number, checkins: CheckinsModel | null): BalanceModel["approve"] {
   const { panel } = view;
-  if (panel.bill === null || isApproved(panel.bill)) return null;
+  if (panel.bill === null || isApproved(panel.bill) || panel.bill.paidAt !== null) return null;
   const line = firstLineOf(panel);
   const dueAt = panel.paymentDueAt;
   const blockers = [
@@ -258,6 +261,12 @@ function notesOf(view: BillView): readonly string[] {
   return [CHECK_NOTES[view.check] ?? null, noEstimate, notCovered].filter((n): n is string => n !== null);
 }
 
+/** A bill an old Checkout link paid (`dfy-webhook.ts`; plan 07 §14): `bill_paid_at` set, but no charge of the panel's. */
+function paidByLink(bill: Bill | null): string | null {
+  if (bill === null || bill.paidAt === null || bill.chargeState === "paid" || bill.chargeState === "closed") return null;
+  return `Paid by link · ${formatAuDate(bill.paidAt)}`;
+}
+
 function approvedParts(view: BillView): Pick<BalanceModel, "confirmed" | "status" | "linkNote" | "action" | "owedBack"> {
   const bill = view.panel.bill;
   if (!isApproved(bill)) return { confirmed: null, status: null, linkNote: null, action: null, owedBack: null };
@@ -279,6 +288,7 @@ export function buildBalanceModel(view: BillView, nowMs: number): BalanceModel {
   const open = !isApproved(panel.bill) && panel.bill?.paidAt == null;
   const dueAt = panel.paymentDueAt === null ? null : Date.parse(panel.paymentDueAt);
   const checkins = checkinsOf(panel);
+  const parts = approvedParts(view);
   return {
     lines: linesOf(view, terms),
     total: totalOf(view, terms),
@@ -289,7 +299,8 @@ export function buildBalanceModel(view: BillView, nowMs: number): BalanceModel {
     hours: hoursEditor(panel),
     canAddGoodwill: panel.isDfy && open,
     approve: approveOf(view, nowMs, checkins),
-    ...approvedParts(view),
+    ...parts,
+    status: paidByLink(panel.bill) ?? parts.status,
   };
 }
 
@@ -318,7 +329,7 @@ const MESSAGES: Readonly<Record<string, string>> = {
   not_zero: "There's still an amount to charge.",
   no_email: "She has no usable email address.",
   email_failed: "The email didn't send — try again.",
-  code_changed: "The link was emailed, but not counted — reload.",
+  code_changed: "Another send got there first, so this email's link won't work — press Resend link.",
   not_counted: "The link was emailed, but not counted — reload.",
 };
 

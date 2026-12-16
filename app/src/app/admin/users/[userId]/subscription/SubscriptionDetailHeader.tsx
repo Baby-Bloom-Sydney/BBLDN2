@@ -316,9 +316,10 @@ function DfyPanel({
 
   const override = sub?.access_toggled_on ?? null;
   // Brief 03: while the deposit block shows, it replaces the Deposit preset (the server refuses that preset too).
-  // Brief 07: with the balance switch on, the Bill panel replaces the "Balance after week 1" preset, its wages input
-  // and its due line (the server refuses that preset too: `use_balance_panel`).
-  const presets = PAYMENT_LINK_PRESETS.filter((p) => !(deposit && p === "deposit") && !(balanceOn && p === "balance-after-week-1"));
+  // Brief 07: with the balance switch on, the Bill panel replaces the "Balance after week 1" and "Custom" presets (a
+  // custom link counts as the bill too), the wages and custom inputs and the due line; the server refuses both presets
+  // (`use_balance_panel`). With no preset left, the payment-links block goes.
+  const presets = PAYMENT_LINK_PRESETS.filter((p) => !(deposit && p === "deposit") && !(balanceOn && p !== "deposit"));
 
   return (
     <Card className="mt-3">
@@ -352,83 +353,87 @@ function DfyPanel({
 
         {balanceOn && bill && <BalancePanel parentUserId={parentUserId} result={bill.result} nowMs={bill.nowMs} />}
 
-        <div className="space-y-2" data-testid="dfy-links">
-          <p className="text-sm font-medium text-slate-900">Payment links</p>
-          <div className="flex flex-wrap items-end gap-3">
-            {!balanceOn && (
-              <label className="text-xs text-slate-600">
-                First week&apos;s wages
-                <input
-                  inputMode="decimal"
-                  value={wages}
-                  onChange={(e) => setWages(e.target.value)}
-                  className="mt-1 block w-28 rounded-md border border-slate-200 px-2 py-1 text-sm"
-                  aria-label="First week's wages in pounds"
-                />
-              </label>
-            )}
-            <label className="text-xs text-slate-600">
-              Custom amount
-              <input
-                inputMode="decimal"
-                value={custom}
-                onChange={(e) => setCustom(e.target.value)}
-                className="mt-1 block w-28 rounded-md border border-slate-200 px-2 py-1 text-sm"
-                aria-label="Custom amount in pounds"
-              />
-            </label>
-          </div>
-          <div className="flex flex-wrap gap-2">
-            {presets.map((preset) => {
-              const pence = preview[preset];
-              const blocked =
-                pending ||
-                pence === null ||
-                pence <= 0 ||
-                (preset === "balance-after-week-1" &&
-                  (!isDue || !!sub?.bill_paid_at)) ||
-                (preset === "deposit" && !!sub?.deposit_paid_at) ||
-                (preset !== "deposit" && !sub);
-              return (
-                <button
-                  key={preset}
-                  type="button"
-                  disabled={blocked}
-                  onClick={() => mint(preset)}
-                  className="rounded-md border border-violet-200 bg-violet-50 px-3 py-1.5 text-sm font-medium text-violet-700 hover:bg-violet-100 disabled:cursor-not-allowed disabled:opacity-50"
-                >
-                  {PRESET_LABEL[preset]}
-                  {pence !== null && pence > 0 ? ` · ${fmt(pence)} incl. VAT` : ""}
-                </button>
-              );
-            })}
-          </div>
-          {!balanceOn && !isDue && sub?.payment_due_at && (
-            <p className="text-xs text-slate-500">
-              Balance can be sent from {formatAuDate(sub.payment_due_at)}.
-            </p>
-          )}
-          {link && (
-            <div className="flex items-center gap-2 rounded-md bg-slate-50 p-2 text-xs">
-              <span className="font-medium text-slate-700">{fmt(link.pence)}</span>
-              <input
-                readOnly
-                value={link.url}
-                className="min-w-0 flex-1 bg-transparent text-slate-600"
-                aria-label="Payment link to send"
-                onFocus={(e) => e.currentTarget.select()}
-              />
-              <button
-                type="button"
-                onClick={() => navigator.clipboard?.writeText(link.url)}
-                className="inline-flex items-center gap-1 text-violet-700 hover:underline"
-              >
-                <Copy className="h-3 w-3" aria-hidden="true" />
-                Copy
-              </button>
+        {presets.length > 0 && (
+          <div className="space-y-2" data-testid="dfy-links">
+            <p className="text-sm font-medium text-slate-900">Payment links</p>
+            <div className="flex flex-wrap items-end gap-3">
+              {!balanceOn && (
+                <label className="text-xs text-slate-600">
+                  First week&apos;s wages
+                  <input
+                    inputMode="decimal"
+                    value={wages}
+                    onChange={(e) => setWages(e.target.value)}
+                    className="mt-1 block w-28 rounded-md border border-slate-200 px-2 py-1 text-sm"
+                    aria-label="First week's wages in pounds"
+                  />
+                </label>
+              )}
+              {!balanceOn && (
+                <label className="text-xs text-slate-600">
+                  Custom amount
+                  <input
+                    inputMode="decimal"
+                    value={custom}
+                    onChange={(e) => setCustom(e.target.value)}
+                    className="mt-1 block w-28 rounded-md border border-slate-200 px-2 py-1 text-sm"
+                    aria-label="Custom amount in pounds"
+                  />
+                </label>
+              )}
             </div>
-          )}
-        </div>
+            <div className="flex flex-wrap gap-2">
+              {presets.map((preset) => {
+                const pence = preview[preset];
+                const blocked =
+                  pending ||
+                  pence === null ||
+                  pence <= 0 ||
+                  (preset === "balance-after-week-1" &&
+                    (!isDue || !!sub?.bill_paid_at)) ||
+                  (preset === "deposit" && !!sub?.deposit_paid_at) ||
+                  (preset !== "deposit" && !sub);
+                return (
+                  <button
+                    key={preset}
+                    type="button"
+                    disabled={blocked}
+                    onClick={() => mint(preset)}
+                    className="rounded-md border border-violet-200 bg-violet-50 px-3 py-1.5 text-sm font-medium text-violet-700 hover:bg-violet-100 disabled:cursor-not-allowed disabled:opacity-50"
+                  >
+                    {PRESET_LABEL[preset]}
+                    {pence !== null && pence > 0 ? ` · ${fmt(pence)} incl. VAT` : ""}
+                  </button>
+                );
+              })}
+            </div>
+            {!balanceOn && !isDue && sub?.payment_due_at && (
+              <p className="text-xs text-slate-500">
+                Balance can be sent from {formatAuDate(sub.payment_due_at)}.
+              </p>
+            )}
+            {link && (
+              <div className="flex items-center gap-2 rounded-md bg-slate-50 p-2 text-xs">
+                <span className="font-medium text-slate-700">{fmt(link.pence)}</span>
+                <input
+                  readOnly
+                  value={link.url}
+                  className="min-w-0 flex-1 bg-transparent text-slate-600"
+                  aria-label="Payment link to send"
+                  onFocus={(e) => e.currentTarget.select()}
+                />
+                <button
+                  type="button"
+                  onClick={() => navigator.clipboard?.writeText(link.url)}
+                  className="inline-flex items-center gap-1 text-violet-700 hover:underline"
+                >
+                  <Copy className="h-3 w-3" aria-hidden="true" />
+                  Copy
+                </button>
+              </div>
+            )}
+          </div>
+        )}
 
         <div className="space-y-2 border-t border-slate-100 pt-4" data-testid="access-toggle">
           <p className="text-sm font-medium text-slate-900">

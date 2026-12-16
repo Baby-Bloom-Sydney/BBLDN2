@@ -65,13 +65,21 @@ describe("the Bill panel in the Done-for-you panel", () => {
     expect(screen.getByTestId("balance-panel")).toHaveTextContent(`${PARENT.user_id} ${status} ${NOW}`);
   });
 
-  it("switch on: the custom preset, the deposit block and the access toggle stay", () => {
+  it("switch on, with the deposit block: no payment links at all (Custom counts as the bill too); the deposit block and the access toggle stay", () => {
     renderWith({ balanceOn: true, bill: { result: { status: "ok" }, nowMs: NOW } });
-    expect(screen.getByRole("button", { name: /^Custom/ })).toBeInTheDocument();
-    expect(screen.getByLabelText("Custom amount in pounds")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /^Custom/ })).toBeNull();
+    expect(screen.queryByLabelText("Custom amount in pounds")).toBeNull();
+    expect(screen.queryByTestId("dfy-links")).toBeNull();
     expect(screen.getByTestId("deposit-block")).toBeInTheDocument();
     expect(screen.getByTestId("access-toggle")).toBeInTheDocument();
     expect(screen.getByTestId("deposit-block").compareDocumentPosition(screen.getByTestId("balance-panel")) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it("switch on, no deposit block: only the Deposit preset; no Custom", () => {
+    renderWith({ balanceOn: true, bill: { result: { status: "ok" }, nowMs: NOW }, deposit: null } as never);
+    expect(screen.getByRole("button", { name: /^Deposit/ })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /^Custom/ })).toBeNull();
+    expect(screen.queryByLabelText("Custom amount in pounds")).toBeNull();
   });
 
   it("switch on but no read given → no Bill panel (and still no balance preset)", () => {
