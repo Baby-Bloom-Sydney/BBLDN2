@@ -1,5 +1,5 @@
 /**
- * The panel's check with Stripe (07a §10 handoff 1; the coordinator's H1 ruling, 2026-12-16T14:55+11:00). The route's
+ * The panel's check with Stripe (07a §10 handoff 1; the coordinator's H1 ruling, 2026-12-16). The route's
  * ledger can answer a redelivered event as a duplicate after a throw, so 07 never relies on the webhook alone: before
  * the Bill panel shows, this asks Stripe.
  *
