@@ -28,7 +28,7 @@ import { logFailure, type AdminClient } from "@/lib/cohorts/db";
 import { isUuid } from "@/lib/deposit/code";
 import { getStripeClient } from "@/lib/stripe/client";
 import { BALANCE_MARKER } from "./marker";
-import { storeIntent, type FailureReason } from "./store";
+import { storeIntent, type FailureReason, type ResultRequest } from "./store";
 
 const LABEL = "balance.intent";
 const CURRENCY = "gbp";
@@ -183,4 +183,18 @@ export async function confirmOffSession(pi: Stripe.PaymentIntent, paymentMethodI
     if (reason === null) return { kind: "other" };
     return { kind: "card_error", reason, intent: intentOf(thrown) };
   }
+}
+
+/**
+ * What Stripe says about the intent, as a result `recordResult` takes (handoff 1): succeeded → the amount received;
+ * a failed attempt (`requires_payment_method` with a `last_payment_error`) → failed, with its reason; anything else
+ * (never attempted, processing, waiting) → null.
+ */
+export function stripeResultOf(pi: Stripe.PaymentIntent): ResultRequest | null {
+  if (pi.status === "succeeded") {
+    return { paymentIntentId: pi.id, outcome: "succeeded", amountPence: pi.amount_received, reason: null };
+  }
+  if (pi.status !== "requires_payment_method" || pi.last_payment_error === null || pi.last_payment_error === undefined) return null;
+  const reason: FailureReason = pi.last_payment_error.code === AUTHENTICATION_REQUIRED ? AUTHENTICATION_REQUIRED : "card_declined";
+  return { paymentIntentId: pi.id, outcome: "failed", amountPence: pi.amount, reason };
 }

@@ -20,10 +20,13 @@ import { logFailure, type AdminClient } from "@/lib/cohorts/db";
 import { SITE_URL } from "@/lib/constants";
 import { DEPOSIT_CODE_BYTES } from "@/lib/deposit/constants";
 import { depositCodeFrom, isDepositCode, isUuid } from "@/lib/deposit/code";
-import { linkSent, type LinkSentResult } from "./store";
+import { linkSent, type FailureReason, type LinkSentResult } from "./store";
 
 const LABEL = "balance.link";
-const codeRow = z.object({ bill_link_code: z.string().refine(isDepositCode).nullable() });
+const codeRow = z.object({
+  bill_link_code: z.string().refine(isDepositCode).nullable(),
+  bill_failure_reason: z.enum(["authentication_required", "card_declined"]).nullable(),
+});
 
 /** A new 256-bit link code. */
 export function newBalanceCode(): string {
@@ -36,12 +39,17 @@ export function balanceLinkUrl(code: string): string {
   return `${SITE_URL}/balance/${code}`;
 }
 
-export type LinkCodeResult = { readonly ok: true; readonly code: string } | { readonly ok: false };
+export type LinkCodeResult =
+  | { readonly ok: true; readonly code: string; readonly failureReason: FailureReason | null }
+  | { readonly ok: false };
 
-/** The bill's stored code, or a new one when none is stored. A failed read or a row that doesn't fit → not ok. */
+/**
+ * The bill's stored code (or a new one when none is stored) and its failure reason, so a Resend after a failed charge
+ * keeps that wording. A failed read or a row that doesn't fit → not ok.
+ */
 export async function linkCodeFor(admin: AdminClient, parentUserId: string): Promise<LinkCodeResult> {
   if (!isUuid(parentUserId)) return { ok: false };
-  const { data, error } = await admin.from("parent_subscriptions").select("bill_link_code").eq("parent_user_id", parentUserId).maybeSingle();
+  const { data, error } = await admin.from("parent_subscriptions").select("bill_link_code, bill_failure_reason").eq("parent_user_id", parentUserId).maybeSingle();
   if (error) {
     logFailure(LABEL, error);
     return { ok: false };
@@ -51,7 +59,7 @@ export async function linkCodeFor(admin: AdminClient, parentUserId: string): Pro
     logFailure(LABEL, { code: data === null ? "missing_row" : "unexpected_row" });
     return { ok: false };
   }
-  return { ok: true, code: row.data.bill_link_code ?? newBalanceCode() };
+  return { ok: true, code: row.data.bill_link_code ?? newBalanceCode(), failureReason: row.data.bill_failure_reason };
 }
 
 export type RecordLinkResult = LinkSentResult | { readonly status: "code_changed"; readonly count: number };

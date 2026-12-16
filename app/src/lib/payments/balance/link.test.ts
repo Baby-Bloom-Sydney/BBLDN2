@@ -49,25 +49,30 @@ describe("balanceLinkUrl", () => {
   });
 });
 
-describe("linkCodeFor", () => {
+describe("linkCodeFor (the code and the failure reason)", () => {
   it("reuses the stored code, so a Resend sends the same link", async () => {
-    fake.reads.parent_subscriptions = { bill_link_code: STORED };
-    expect(await linkCodeFor(fake.client, PARENT)).toEqual({ ok: true, code: STORED });
+    fake.reads.parent_subscriptions = { bill_link_code: STORED, bill_failure_reason: null };
+    expect(await linkCodeFor(fake.client, PARENT)).toEqual({ ok: true, code: STORED, failureReason: null });
     const read = fake.ops[0];
     expect(read.table).toBe("parent_subscriptions");
     expect(read.filters).toContainEqual(["eq", "parent_user_id", PARENT]);
   });
 
   it("makes a new code when none is stored", async () => {
-    fake.reads.parent_subscriptions = { bill_link_code: null };
+    fake.reads.parent_subscriptions = { bill_link_code: null, bill_failure_reason: null };
     const got = await linkCodeFor(fake.client, PARENT);
     expect(got.ok && isDepositCode(got.code)).toBe(true);
+  });
+
+  it("carries the bill's failure reason, so a Resend uses the same wording", async () => {
+    fake.reads.parent_subscriptions = { bill_link_code: STORED, bill_failure_reason: "authentication_required" };
+    expect(await linkCodeFor(fake.client, PARENT)).toEqual({ ok: true, code: STORED, failureReason: "authentication_required" });
   });
 
   it.each([
     ["a failed read", () => { fake.readErrors.parent_subscriptions = { message: "boom" }; }],
     ["no family row", () => { fake.reads.parent_subscriptions = null; }],
-    ["a stored value that is not a code", () => { fake.reads.parent_subscriptions = { bill_link_code: "short" }; }],
+    ["a stored value that is not a code", () => { fake.reads.parent_subscriptions = { bill_link_code: "short", bill_failure_reason: null }; }],
   ])("%s → not ok", async (_label, arrange) => {
     arrange();
     expect(await linkCodeFor(fake.client, PARENT)).toEqual({ ok: false });

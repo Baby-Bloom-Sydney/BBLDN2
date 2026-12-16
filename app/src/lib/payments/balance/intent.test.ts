@@ -22,7 +22,7 @@ vi.mock("@/lib/stripe/client", () => ({
 }));
 
 import { fakeAdmin, type FakeAdmin } from "@/lib/payments/fake-admin.test-util";
-import { confirmOffSession, ensureBalanceIntent, reasonOf, type IntentRequest } from "./intent";
+import { confirmOffSession, ensureBalanceIntent, reasonOf, stripeResultOf, type IntentRequest } from "./intent";
 
 const PARENT = "b0700000-0000-4000-8000-000000000011";
 const BILL = "f0700000-0000-4000-8000-000000000001";
@@ -198,5 +198,31 @@ describe("reasonOf", () => {
     [null, null],
   ])("%j → %s", (error, reason) => {
     expect(reasonOf(error)).toBe(reason);
+  });
+});
+
+describe("stripeResultOf — what Stripe says, as a result to record (handoff 1)", () => {
+  it("succeeded → the amount Stripe received", () => {
+    expect(stripeResultOf(intent({ status: "succeeded", amount_received: DUE }) as never)).toEqual({
+      paymentIntentId: PI, outcome: "succeeded", amountPence: DUE, reason: null,
+    });
+  });
+
+  it.each([
+    ["authentication_required", "authentication_required"],
+    ["card_declined", "card_declined"],
+    ["expired_card", "card_declined"],
+  ])("a failed attempt (%s) → failed, %s", (code, reason) => {
+    expect(stripeResultOf(intent({ last_payment_error: { code, type: "card_error" } }) as never)).toEqual({
+      paymentIntentId: PI, outcome: "failed", amountPence: DUE, reason,
+    });
+  });
+
+  it.each(["requires_confirmation", "processing", "requires_action", "canceled"])("%s → no result", (status) => {
+    expect(stripeResultOf(intent({ status }) as never)).toBeNull();
+  });
+
+  it("an intent never attempted (no error) → no result", () => {
+    expect(stripeResultOf(intent() as never)).toBeNull();
   });
 });
