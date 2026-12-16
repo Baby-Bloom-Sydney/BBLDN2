@@ -251,6 +251,55 @@ describe("createDfyPaymentLink while the deposit link is on", () => {
   });
 });
 
+// Plan 07 row B10: while the balance switch is on, the old Balance preset is refused before any read or Stripe
+// call (the Bill panel takes the balance); Deposit and Custom are exactly as with it off.
+describe("createDfyPaymentLink while the balance switch is on", () => {
+  const balanceOn = () => vi.stubEnv("DFY_SAVED_CARD_BALANCE_ENABLED", "true");
+  afterEach(() => vi.unstubAllEnvs());
+
+  it("balance-after-week-1 → use_balance_panel, before any read, write or Stripe call", async () => {
+    balanceOn();
+    h.fake.reads.parent_subscriptions = sub({});
+    expect(await createDfyPaymentLink(PARENT, "balance-after-week-1", { firstWeekWagesPence: 30_000 })).toEqual({
+      success: false,
+      error: "use_balance_panel",
+    });
+    expect(h.fake.ops).toHaveLength(0);
+    expect(h.create).not.toHaveBeenCalled();
+    expect(h.createCustomer).not.toHaveBeenCalled();
+  });
+
+  it("a non-admin is still refused first", async () => {
+    balanceOn();
+    h.admin = { userId: "", error: "Not authenticated" };
+    expect(await createDfyPaymentLink(PARENT, "balance-after-week-1")).toEqual({
+      success: false,
+      error: "Not authenticated",
+    });
+  });
+
+  it("deposit and custom behave exactly as with it off (same result, same Stripe params)", async () => {
+    const runs = [
+      ["deposit", {}],
+      ["custom", { customPence: 12_345 }],
+    ] as const;
+    for (const [preset, opts] of runs) {
+      vi.unstubAllEnvs();
+      h.fake.reads.parent_subscriptions = sub({ deposit_paid_at: null });
+      h.create.mockClear();
+      const off = await createDfyPaymentLink(PARENT, preset, opts);
+      const offParams = h.create.mock.calls[0][0];
+      balanceOn();
+      h.create.mockClear();
+      const on = await createDfyPaymentLink(PARENT, preset, opts);
+      expect(on).toEqual(off);
+      expect(on.success).toBe(true);
+      expect(h.create).toHaveBeenCalledTimes(1);
+      expect(h.create.mock.calls[0][0]).toEqual(offParams);
+    }
+  });
+});
+
 describe("setFamilyAccess", () => {
   it("refuses a non-admin before any write", async () => {
     h.admin = { userId: "", error: "Not authenticated" };

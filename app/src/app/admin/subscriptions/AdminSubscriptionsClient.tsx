@@ -6,7 +6,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Search, AlertCircle, Heart } from "lucide-react";
 import { formatAuDate } from "@/lib/format/date";
-import type { AdminSubscriptionRow } from "./types";
+import { PAYMENT_DUE_LABEL, type AdminSubscriptionRow } from "./types";
 import { formatPence } from "@/app/admin/guarantees/format";
 
 type Filter =
@@ -22,12 +22,15 @@ interface Props {
   needsAttentionCount: number;
   /** 4c — placed families whose balance is due and unpaid. */
   paymentDueCount: number;
+  /** Brief 07 (plan row B11): the queue's name — "Check-in due" while the balance switch is on. */
+  dueLabel?: string;
 }
 
 export function AdminSubscriptionsClient({
   rows,
   needsAttentionCount,
   paymentDueCount,
+  dueLabel = PAYMENT_DUE_LABEL,
 }: Props) {
   const [filter, setFilter] = useState<Filter>("all");
   const [query, setQuery] = useState("");
@@ -96,7 +99,7 @@ export function AdminSubscriptionsClient({
           onClick={() => setFilter("cancelled_lapsed")}
         />
         <FilterTab
-          label="Payment due"
+          label={dueLabel}
           count={paymentDueCount}
           active={filter === "payment_due"}
           onClick={() => setFilter("payment_due")}
@@ -133,7 +136,7 @@ export function AdminSubscriptionsClient({
               </thead>
               <tbody className="divide-y divide-slate-100">
                 {filtered.map((row) => (
-                  <Row key={row.parentUserId} row={row} />
+                  <Row key={row.parentUserId} row={row} dueLabel={dueLabel} />
                 ))}
               </tbody>
             </table>
@@ -144,7 +147,7 @@ export function AdminSubscriptionsClient({
   );
 }
 
-function Row({ row }: { row: AdminSubscriptionRow }) {
+function Row({ row, dueLabel }: { row: AdminSubscriptionRow; dueLabel: string }) {
   const attention = isNeedsAttention(row);
   return (
     <tr
@@ -210,7 +213,7 @@ function Row({ row }: { row: AdminSubscriptionRow }) {
             />
           )}
           {row.familyType === "dfy" && <Chip label="Done for you" tone="muted" />}
-          {row.paymentDue && <Chip label="Payment due" tone="warn" />}
+          {row.paymentDue && <Chip label={dueLabel} tone="warn" />}
           {!row.hasNanny && <Chip label="No nanny" tone="muted" />}
           {row.cancellationReason && (
             <Chip

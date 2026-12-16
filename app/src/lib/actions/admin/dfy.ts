@@ -31,7 +31,7 @@ import { PAYMENT_LINK_PRESETS, type PaymentLinkPreset } from "@/config/offer";
 import { SITE_NAME, SITE_URL } from "@/lib/constants";
 import { balanceAfterWeek1Pence, wagesPenceFromSnapshot } from "@/lib/payments/dfy-access";
 import { customerFor } from "@/lib/payments/stripe-customer";
-import { depositLinkEnabled } from "@/lib/features/flags";
+import { balanceEnabled, depositLinkEnabled } from "@/lib/features/flags";
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 /** Stripe's ceiling for one amount in the smallest unit (8 digits). */
@@ -126,6 +126,8 @@ export async function createDfyPaymentLink(
   }
   // Brief 03: while the deposit link is on, a deposit is taken only through it (plan 03 row A3).
   if (preset === "deposit" && depositLinkEnabled()) return { success: false, error: "use_deposit_link" };
+  // Plan 07 row B10: while the balance switch is on, the balance is taken only through the Bill panel.
+  if (preset === "balance-after-week-1" && balanceEnabled()) return { success: false, error: "use_balance_panel" };
 
   try {
     const admin = createAdminClient();
