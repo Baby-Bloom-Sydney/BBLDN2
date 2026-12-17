@@ -5,10 +5,11 @@ import { notFound } from "next/navigation";
 import { Card, CardContent } from "@/components/ui/card";
 import { formatAuDate } from "@/lib/format/date";
 import { AdminSubscriptionsClient } from "./AdminSubscriptionsClient";
-import { cumulativeSpendPence, isPaymentDue } from "./types";
+import { cumulativeSpendPence, dueLabelFor, isPaymentDue } from "./types";
 import type { AdminSubscriptionRow, AdminSubscriptionCounters } from "./types";
 import { formatPence } from "@/app/admin/guarantees/format";
 import { PRICES } from "@/config/prices";
+import { balanceEnabled } from "@/lib/features/flags";
 
 /**
  * `/admin/subscriptions` — operational overview of every parent
@@ -30,6 +31,8 @@ export default async function AdminSubscriptionsPage() {
   const gate = await requireAdmin();
   if (gate.error) notFound();
   const admin = createAdminClient();
+  // Brief 07 (plan row B11): the same queue is called "Check-in due" while the balance switch is on.
+  const dueLabel = dueLabelFor(balanceEnabled());
 
   const [
     { data: subs },
@@ -160,7 +163,7 @@ export default async function AdminSubscriptionsPage() {
       cumulativeSpendPence: spendPence,
       cycle: s.subscription_cycle,
       nextEventIso,
-      nextEventLabel: nextEventLabelForStatus(s.status),
+      nextEventLabel: nextEventLabelForStatus(s.status, dueLabel),
       failedPayments,
       hasNanny: hasNannyByParent.get(s.parent_user_id) ?? false,
       cancellationReason: s.cancellation_reason,
@@ -237,7 +240,7 @@ export default async function AdminSubscriptionsPage() {
         />
         <Counter label="Placed" value={counters.placed} tone="active" />
         <Counter
-          label="Payment due"
+          label={dueLabel}
           value={counters.paymentDue}
           tone="warn"
         />
@@ -247,6 +250,7 @@ export default async function AdminSubscriptionsPage() {
         rows={enriched}
         needsAttentionCount={needsAttentionCount}
         paymentDueCount={counters.paymentDue}
+        dueLabel={dueLabel}
       />
     </div>
   );
@@ -298,12 +302,13 @@ interface RawLogRow {
 
 function nextEventLabelForStatus(
   status: AdminSubscriptionRow["status"],
+  dueLabel: string,
 ): string {
   if (status === "trial") return "Trial ends";
   if (status === "past_due") return "Grace ends";
   if (status === "cancelled") return "Access until";
   if (status === "lapsed") return "—";
-  if (status === "placed") return "Payment due";
+  if (status === "placed") return dueLabel;
   if (status === "deposit_paid") return "Awaiting placement";
   return "Next renewal";
 }

@@ -6,6 +6,7 @@ exports[`server action modules > export the reviewed list of actions (adding one
   "app/(funnel)/matchmaking/call/actions.ts confirmMyCallHold",
   "app/(funnel)/matchmaking/call/actions.ts holdMyCallSlot",
   "app/(funnel)/matchmaking/call/actions.ts reloadMyCallSlots",
+  "app/(public)/balance/[code]/actions.ts payWithSavedCard",
   "app/(public)/deposit/[code]/actions.ts confirmPrebookTime",
   "app/(public)/deposit/[code]/actions.ts holdPrebookTime",
   "app/(public)/deposit/[code]/actions.ts payDeposit",
@@ -247,5 +248,13 @@ exports[`server action modules > export the reviewed list of actions (adding one
   "lib/legal/record-consent.ts recordBiometricConsent",
   "lib/legal/record-consent.ts recordConsent",
   "lib/legal/record-consent.ts recordInformedAction",
+  "lib/payments/balance/actions/add-goodwill.ts addBalanceGoodwill",
+  "lib/payments/balance/actions/approve.ts approveBalance",
+  "lib/payments/balance/actions/charge.ts chargeBalance",
+  "lib/payments/balance/actions/close-zero.ts closeBalanceAtZero",
+  "lib/payments/balance/actions/email-link.ts emailBalanceLink",
+  "lib/payments/balance/actions/record-checkin.ts recordBalanceCheckin",
+  "lib/payments/balance/actions/remove-line.ts removeBalanceLine",
+  "lib/payments/balance/actions/set-hours.ts setBalanceHours",
 ]
 `;
