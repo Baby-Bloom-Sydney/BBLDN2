@@ -1,0 +1,21 @@
+{
+  "about": "Brief 07 bill cases, shared by calc.test.ts and LDN2/PLAN/PROOF/B07/sql-harness. Amounts in pence; hours in quarter-hour steps.",
+  "terms": { "feePence": 150000, "flatHourlyPence": 2000, "maxHours": 37.5 },
+  "bills": [
+    { "name": "28 hours, deposit paid: 790.00 due", "hours": 28, "goodwillPence": [], "depositPence": 15000, "depositPaid": true, "depositRefunded": false, "firstWeekPence": 56000, "chargePence": 79000, "owedBackPence": 0 },
+    { "name": "40 hours, capped at 37.5: 750.00 off, 600.00 due", "hours": 40, "goodwillPence": [], "depositPence": 15000, "depositPaid": true, "depositRefunded": false, "firstWeekPence": 75000, "chargePence": 60000, "owedBackPence": 0 },
+    { "name": "30 hours after an edit: 750.00 due", "hours": 30, "goodwillPence": [], "depositPence": 15000, "depositPaid": true, "depositRefunded": false, "firstWeekPence": 60000, "chargePence": 75000, "owedBackPence": 0 },
+    { "name": "27.75 hours (quarter step): 795.00 due", "hours": 27.75, "goodwillPence": [], "depositPence": 15000, "depositPaid": true, "depositRefunded": false, "firstWeekPence": 55500, "chargePence": 79500, "owedBackPence": 0 },
+    { "name": "28 hours and 300.00 goodwill: 490.00 due", "hours": 28, "goodwillPence": [30000], "depositPence": 15000, "depositPaid": true, "depositRefunded": false, "firstWeekPence": 56000, "chargePence": 49000, "owedBackPence": 0 },
+    { "name": "1,350.00 off with the deposit: nothing due", "hours": 37.5, "goodwillPence": [60000], "depositPence": 15000, "depositPaid": true, "depositRefunded": false, "firstWeekPence": 75000, "chargePence": 0, "owedBackPence": 0 },
+    { "name": "1,500.00 off with the deposit: 150.00 owed back", "hours": 37.5, "goodwillPence": [50000, 25000], "depositPence": 15000, "depositPaid": true, "depositRefunded": false, "firstWeekPence": 75000, "chargePence": 0, "owedBackPence": 15000 },
+    { "name": "no deposit paid: 940.00 due", "hours": 28, "goodwillPence": [], "depositPence": null, "depositPaid": false, "depositRefunded": false, "firstWeekPence": 56000, "chargePence": 94000, "owedBackPence": 0 },
+    { "name": "deposit refunded: no credit, 940.00 due", "hours": 28, "goodwillPence": [], "depositPence": 15000, "depositPaid": true, "depositRefunded": true, "firstWeekPence": 56000, "chargePence": 94000, "owedBackPence": 0 }
+  ],
+  "estimates": [
+    { "name": "20-30 band (25 hours): about 850.00", "hoursPerWeek": 25, "estimateHours": 25, "firstWeekPence": 50000, "chargePence": 85000 },
+    { "name": "40+ band (45 hours) capped at 37.5: about 600.00", "hoursPerWeek": 45, "estimateHours": 37.5, "firstWeekPence": 75000, "chargePence": 60000 },
+    { "name": "no hours on the position: no estimate", "hoursPerWeek": null, "estimateHours": null, "firstWeekPence": null, "chargePence": null },
+    { "name": "zero hours: no estimate", "hoursPerWeek": 0, "estimateHours": null, "firstWeekPence": null, "chargePence": null }
+  ]
+}

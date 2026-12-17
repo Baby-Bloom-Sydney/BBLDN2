@@ -3,7 +3,7 @@
   "summary": {
     "route_count": 69,
     "page_count": 121,
-    "cron_count": 19,
+    "cron_count": 18,
     "migration_count": 41,
     "server_action_file_count": 47
   },
@@ -1041,10 +1041,6 @@
     {
       "path": "/api/cron/dbs-recheck",
       "schedule": "0 5 * * *"
-    },
-    {
-      "path": "/api/cron/payment-due-sweep",
-      "schedule": "0 9 * * *"
     },
     {
       "path": "/api/cron/usage-weekly-check",

@@ -3,7 +3,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { requireAdmin } from "@/lib/admin/require-admin";
 import { notFound } from "next/navigation";
 import { getAdminUserData } from "@/lib/admin/getAdminUserData";
-import { SubscriptionDetailHeader } from "./SubscriptionDetailHeader";
+import { SubscriptionDetailHeader, type HeaderBill } from "./SubscriptionDetailHeader";
 import { SubscriptionStatsGrid } from "./SubscriptionStatsGrid";
 import { SubscriptionTimeline } from "./SubscriptionTimeline";
 import { buildTimelineEntries } from "./build-timeline";
@@ -13,8 +13,8 @@ import { wagesPenceFromSnapshot } from "@/lib/payments/dfy-access";
 import { cumulativeSpendPence } from "@/app/admin/subscriptions/types";
 import { cohortsEnabled } from "@/lib/features/flags";
 import { readCurrentCohortSummary } from "@/lib/cohorts/read";
-import { depositLinkEnabled } from "@/lib/features/flags";
-import { proveAdmin } from "@/lib/calls/admin-proof";
+import { balanceEnabled, depositLinkEnabled } from "@/lib/features/flags";
+import { proveAdmin, type AdminProof } from "@/lib/calls/admin-proof";
 import { readDepositPanel, toClientPanel } from "@/lib/deposit/panel";
 
 /**
@@ -104,6 +104,11 @@ export default async function AdminUserSubscriptionPage({
   // admin proof (no proof → no read, and the panel stays as today).
   const depositProof = depositLinkEnabled() ? await proveAdmin() : null;
   const deposit = depositProof ? toClientPanel(await readDepositPanel(depositProof, admin, params.userId, new Date())) : null;
+  // Brief 07: the family's bill (the Stripe check, then the panel) — read only while DFY_SAVED_CARD_BALANCE_ENABLED is
+  // on, with an admin proof (no proof → no read, no Bill panel). The view carries no PaymentIntent id or link code.
+  const balanceOn = balanceEnabled();
+  const balanceProof = balanceOn ? depositProof ?? (await proveAdmin()) : null;
+  const bill = balanceProof ? await readBill(balanceProof, admin, params.userId) : null;
 
   const sub = subRes.data;
   const childrenBase = childrenRes.data ?? [];
@@ -243,6 +248,8 @@ export default async function AdminUserSubscriptionPage({
         placementWagesPence={placementWagesPence}
         cohort={cohort}
         deposit={deposit}
+        balanceOn={balanceOn}
+        bill={bill}
       />
 
       <SubscriptionStatsGrid
@@ -409,6 +416,14 @@ function computeCumulativeSpend(args: {
       !isMonthly &&
       activityLogs.some((l) => l.action_type === "subscription_started"),
   });
+}
+
+/** Brief 07: the Bill panel's read and the time it used. Loaded only while the switch is on, so with it off the page
+ *  imports nothing of the bill (P-23: today's page exactly). */
+async function readBill(proof: AdminProof, admin: ReturnType<typeof createAdminClient>, parentUserId: string): Promise<HeaderBill> {
+  const { readBillView } = await import("@/lib/payments/balance/view");
+  const now = new Date();
+  return { result: await readBillView(proof, admin, parentUserId, now), nowMs: now.getTime() };
 }
 
 /** 4c — `weekly_hours × hourly_rate` (rate in pounds) as pence, or null when either is missing. */

@@ -28,6 +28,8 @@ export default function robots(): MetadataRoute.Robots {
           // One family's private deposit page, reached only from BAI's email; its layout also says
           // `robots: { index: false }`. Plan 03 C2.
           '/deposit',
+          // One family's payment page, reached only from BAI's bill email; its layout also says noindex. Plan 07 C9.
+          '/balance',
         ],
       },
       {

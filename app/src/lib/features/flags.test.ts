@@ -14,6 +14,8 @@ import { depositLinkEnabled } from "./flags";
 import { justcallWebhookEnabled } from "./flags";
 // Brief 05, PR 05b: its own import line, as above.
 import { justcallEnabled } from "./flags";
+// Brief 07 (BB-wave2-231126/07-build): its own import line, as above.
+import { balanceEnabled } from "./flags";
 
 afterEach(() => vi.unstubAllEnvs());
 
@@ -325,5 +327,44 @@ describe("justcallEnabled() — brief 05 PR 05b, the dialer (JUSTCALL_ENABLED, n
     expect(config).toContain('JUSTCALL_ENABLED: process.env.JUSTCALL_ENABLED ?? ""');
     expect(config).not.toContain("JUSTCALL_API");
     expect(config).not.toContain("JUSTCALL_WEBHOOK_URL");
+  });
+});
+
+describe("balanceEnabled()", () => {
+  it.each([
+    ["unset", undefined],
+    ["empty", ""],
+    ["false", "false"],
+    ["TRUE (case matters)", "TRUE"],
+    ["1", "1"],
+    ["a typo", "ture"],
+  ])("off when %s", (_label, value) => {
+    vi.stubEnv("DFY_SAVED_CARD_BALANCE_ENABLED", value as string);
+    expect(balanceEnabled()).toBe(false);
+  });
+
+  it("on only for the literal \"true\" (trimmed), read at call time", () => {
+    vi.stubEnv("DFY_SAVED_CARD_BALANCE_ENABLED", " true\n");
+    expect(balanceEnabled()).toBe(true);
+    vi.stubEnv("DFY_SAVED_CARD_BALANCE_ENABLED", "");
+    expect(balanceEnabled()).toBe(false);
+  });
+
+  it("stands alone: the deposit, cohort and invoice switches neither turn it on nor off", () => {
+    vi.stubEnv("DFY_SAVED_CARD_BALANCE_ENABLED", "true");
+    vi.stubEnv("DEPOSIT_LINK_ENABLED", "");
+    vi.stubEnv("COHORTS_ENABLED", "");
+    vi.stubEnv("NANNY_INVOICES_ENABLED", "");
+    expect(balanceEnabled()).toBe(true);
+    vi.stubEnv("DFY_SAVED_CARD_BALANCE_ENABLED", "");
+    vi.stubEnv("DEPOSIT_LINK_ENABLED", "true");
+    vi.stubEnv("COHORTS_ENABLED", "true");
+    vi.stubEnv("NANNY_INVOICES_ENABLED", "true");
+    expect(balanceEnabled()).toBe(false);
+  });
+
+  it("server only: next.config.mjs does not contain it", () => {
+    const config = readFileSync(path.resolve(__dirname, "../../../next.config.mjs"), "utf8");
+    expect(config).not.toContain("DFY_SAVED_CARD_BALANCE_ENABLED");
   });
 });

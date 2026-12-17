@@ -43,6 +43,11 @@ export interface AdminSubscriptionCounters {
   paymentDue: number;
 }
 
+/** The name of the `isPaymentDue` queue: brief 07 (plan row B11) renames it while the balance switch is on. */
+export const PAYMENT_DUE_LABEL = "Payment due";
+export const CHECKIN_DUE_LABEL = "Check-in due";
+export const dueLabelFor = (balanceOn: boolean): string => (balanceOn ? CHECKIN_DUE_LABEL : PAYMENT_DUE_LABEL);
+
 /** 4c — a done-for-you family whose balance is due and unpaid (ADR-094; brief step 7). */
 export function isPaymentDue(
   row: { status: string; payment_due_at: string | null; bill_paid_at: string | null },

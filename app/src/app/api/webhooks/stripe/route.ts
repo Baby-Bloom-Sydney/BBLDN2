@@ -11,6 +11,9 @@
  *   - invoice.payment_succeeded        → restore from past_due / extend period
  *   - invoice.payment_failed           → flip to 'past_due', set 7-day grace
  *   - payment_intent.payment_failed    → log only (no DB write — no charge)
+ *   - payment_intent.succeeded / .payment_failed carrying the balance marker
+ *     (`bb_balance_bill`) → brief 07's `recordBalanceIntent` first, whatever
+ *     the flag; an unmarked succeeded is `ignored` (plan 07 R8)
  *   - charge.refunded                  → mark refund_requests row complete
  *
  * Idempotency contract:
@@ -46,6 +49,8 @@ import type Stripe from "stripe";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { verifyWebhookSignature } from "@/lib/stripe/webhooks";
 import { handleDfyLinkCompleted } from "@/lib/payments/dfy-webhook";
+import { isBalanceIntent } from "@/lib/payments/balance/marker";
+import { recordBalanceIntent } from "@/lib/payments/balance/record";
 
 import {
   type AdminClient,
@@ -214,7 +219,16 @@ async function dispatchEvent(
         admin,
         event as Stripe.InvoicePaymentFailedEvent,
       );
+    case "payment_intent.succeeded": {
+      // Brief 07: the balance bill's own PaymentIntent is recorded whatever the flag.
+      const intent = (event as Stripe.PaymentIntentSucceededEvent).data.object;
+      return isBalanceIntent(intent) ? recordBalanceIntent(admin, intent) : "ignored";
+    }
     case "payment_intent.payment_failed":
+      // Brief 07: a marked intent goes to the balance recorder first; any other is today's handler.
+      if (isBalanceIntent((event as Stripe.PaymentIntentPaymentFailedEvent).data.object)) {
+        return recordBalanceIntent(admin, (event as Stripe.PaymentIntentPaymentFailedEvent).data.object);
+      }
       return handlePaymentIntentFailed(
         admin,
         event as Stripe.PaymentIntentPaymentFailedEvent,

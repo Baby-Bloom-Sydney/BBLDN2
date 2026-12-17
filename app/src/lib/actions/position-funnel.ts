@@ -26,6 +26,7 @@ import type { EndReason } from "@/lib/position/constants";
 import { funnelLog, funnelError } from "@/lib/position/logger";
 import { emailHeader } from "@/lib/email/brand";
 import { openDfyAccess } from "@/lib/payments/dfy-access";
+import { onPlacement } from "@/lib/payments/balance/first-week"; // Brief 07: the bill's first-week line
 import { profileAge } from "@/lib/profile-age";
 
 // ── Email helpers ──
@@ -1269,6 +1270,8 @@ async function _createPlacement(
       `[_createPlacement] Step 8 — failed to update nanny cross-refs:`,
       nannyRefErr.message,
     );
+
+  await onPlacement(adminClient, placement.id); // Brief 07: first-week line + estimate email; flag-gated, never throws (after steps 7–8)
 
   return { success: true, error: null, placementId: placement.id };
 }
