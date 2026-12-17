@@ -32,6 +32,7 @@ describe("route-allowlist — getRouteAllowlist", () => {
       expect(p.startsWith("/_next/")).toBe(false);
       expect(p.startsWith("/auth/")).toBe(false);
       expect(p.startsWith("/deposit")).toBe(false); // plan 03 C2, D12: one family's private page
+      expect(p.startsWith("/balance")).toBe(false); // plan 07 C9: one family's private payment page
       expect(p).not.toBe("/nanny/profiletest");
       expect(p).not.toBe("/ui");
       expect(p).not.toBe("/ui2");

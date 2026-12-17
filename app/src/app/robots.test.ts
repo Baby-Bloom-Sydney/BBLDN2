@@ -37,9 +37,14 @@ describe("robots", () => {
     expect(all?.disallow).toContain("/deposit");
   });
 
-  it("keeps every existing entry, in order, with /deposit added after them", () => {
+  it("disallows /balance for every crawler (plan 07 C9: the family's payment page)", () => {
     const all = rules().find((r) => r.userAgent === "*");
-    expect(all).toEqual({ userAgent: "*", allow: "/", disallow: [...BEFORE_03C, "/deposit"] });
+    expect(all?.disallow).toContain("/balance");
+  });
+
+  it("keeps every existing entry, in order, with /deposit and then /balance added after them", () => {
+    const all = rules().find((r) => r.userAgent === "*");
+    expect(all).toEqual({ userAgent: "*", allow: "/", disallow: [...BEFORE_03C, "/deposit", "/balance"] });
   });
 
   it("leaves the GPTBot rule and the sitemap as they were", () => {

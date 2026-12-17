@@ -46,6 +46,51 @@ describe("scrubDepositForSentry — one string", () => {
   });
 });
 
+describe("scrubDepositForSentry — the balance page (plan 07 C9)", () => {
+  const PI = "pi_3QaBc0dEf";
+  const SECRET = `${PI}_secret_Zz9Yy8Xx7`;
+  it.each([
+    [`${SITE}/balance/${CODE}`, `${SITE}/balance/[code]`],
+    [`POST /balance/${CODE}`, "POST /balance/[code]"],
+    [`/balance/${CODE}#pay`, "/balance/[code]#pay"],
+    [`Failed at /balance/${CODE}.`, "Failed at /balance/[code]."],
+    [`fetch("/balance/${CODE}") failed`, 'fetch("/balance/[code]") failed'],
+    [`(see /balance/${CODE}), then`, "(see /balance/[code]), then"],
+    [`%2Fbalance%2F${CODE}`, "%2Fbalance%2F[code]"],
+    [
+      `${SITE}/balance/${CODE}/done?payment_intent=${PI}&payment_intent_client_secret=${SECRET}&redirect_status=succeeded`,
+      `${SITE}/balance/[code]/done?payment_intent=&payment_intent_client_secret=&redirect_status=succeeded`,
+    ],
+    [`https://api.stripe.com/v1/payment_intents/${PI}?client_secret=${SECRET}&key=pk_test_x`, `https://api.stripe.com/v1/payment_intents/${PI}?client_secret=&key=pk_test_x`],
+    [`confirm failed for ${SECRET} just now`, "confirm failed for [client_secret] just now"],
+    ["/balance", "/balance"],
+    ["/balance/[code]", "/balance/[code]"],
+  ])("%s → %s", (raw, scrubbed) => {
+    expect(scrubDepositForSentry(raw)).toBe(scrubbed);
+  });
+
+  it.each([
+    "/_next/static/chunks/app/(public)/balance/[code]/done/page-0a1b.js",
+    "webpack-internal:///./src/lib/payments/balance/page-copy.ts",
+    "app:///src/lib/payments/balance/card-words.ts:12:3",
+  ])("a source or chunk path keeps its name: %s", (frame) => {
+    expect(scrubDepositForSentry(frame)).toBe(frame);
+  });
+
+  it("the inlined hooks scrub a balance event, its query values and a secret in a message", () => {
+    const hooks = inlined();
+    const event = {
+      request: { url: `${SITE}/balance/${CODE}/done?payment_intent=${PI}&payment_intent_client_secret=${SECRET}` },
+      message: `stripe said no for ${SECRET}`,
+      breadcrumbs: [{ category: "navigation", data: { from: `/balance/${CODE}`, to: `/balance/${CODE}/done` } }],
+    };
+    const sent = JSON.stringify(hooks.beforeSend(event, {}));
+    expect(sent).not.toContain(CODE);
+    expect(sent).not.toContain(SECRET);
+    expect(sent).not.toContain(PI);
+  });
+});
+
 describe("scrubDepositForSentry — whole events and breadcrumbs", () => {
   const event = () => ({
     event_id: "e1",

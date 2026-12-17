@@ -121,7 +121,7 @@ describe("vercel.json", () => {
   });
 
   it("add-only: the file is the other entries as they were, byte for byte, then the two (as of 06b-5, main 67c2262)", () => {
-    // The 17 entries at main 67c2262. A later brief that changes one of them updates this list with it.
+    // The 17 entries at main 67c2262, less `payment-due-sweep` (plan 07 C11). A later brief that changes one of them updates this list with it.
     const BEFORE = [
       ["/api/cron/send-delayed-emails", "*/5 * * * *"],
       ["/api/cron/call-reminders", "*/5 * * * *"],
@@ -138,7 +138,6 @@ describe("vercel.json", () => {
       ["/api/cron/trial-reminders", "0 12 * * *"],
       ["/api/cron/audit-consent-expiry", "5 7 * * *"],
       ["/api/cron/dbs-recheck", "0 5 * * *"],
-      ["/api/cron/payment-due-sweep", "0 9 * * *"],
       ["/api/cron/usage-weekly-check", "0 6 * * 1"],
     ].map(([path, schedule]) => ({ path, schedule }));
     expect(text).toBe(`${JSON.stringify({ crons: [...BEFORE, ...MINE] }, null, 2)}\n`);
