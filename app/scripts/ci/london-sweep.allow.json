@@ -3120,5 +3120,12 @@
     "match": "approved_amount_aud_cents",
     "owner": "cleanup",
     "note": "Brief 08 (BB-wave2-231126/b08, 2026-12-18): the reader's test rows carry the same column name (`refund_requests.approved_amount_aud_cents`, pence). Goes with the reader's entry at the *_aud_cents → *_pence rename (03-triage.md §6)."
+  },
+  {
+    "rule": "currency",
+    "file": "app/src/lib/guarantees/read-panel.test.ts",
+    "match": "approved_amount_aud_cents",
+    "owner": "cleanup",
+    "note": "Brief 08 (BB-wave2-231126/b08, 2026-12-18): the panel read's test drives one refund row through the money reader, so it carries the column name (`refund_requests.approved_amount_aud_cents`, pence). Goes with the reader's entry at the *_aud_cents → *_pence rename (03-triage.md §6)."
   }
 ]
