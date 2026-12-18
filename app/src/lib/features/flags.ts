@@ -176,3 +176,18 @@ export function justcallEnabled(): boolean {
 export function balanceEnabled(): boolean {
   return isOn(process.env.DFY_SAVED_CARD_BALANCE_ENABLED);
 }
+
+/**
+ * The one-month guarantee screen (brief 08 §8; plan `BUILD/plans/08-plan.md` §7). **Server only** — not inlined in
+ * `next.config.mjs`: the page and the two actions read it on the server.
+ *
+ * While off:
+ * - `/admin/guarantees` shows today's form (G1–G5 and the G4 gate) and `recordGuarantee` behaves as today.
+ * - 08b's family lookup refuses with `"one_month_guarantee_disabled"` before any read.
+ *
+ * While on: the form offers money back (G2) and "we keep looking" (G5) only; G1, G3 and G4 are refused with
+ * `"promise_retired"` before any read, and G5 is saved with no payout.
+ */
+export function oneMonthGuaranteeEnabled(): boolean {
+  return isOn(process.env.ONE_MONTH_GUARANTEE_ENABLED);
+}

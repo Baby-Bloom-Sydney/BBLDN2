@@ -16,6 +16,8 @@ import { justcallWebhookEnabled } from "./flags";
 import { justcallEnabled } from "./flags";
 // Brief 07 (BB-wave2-231126/07-build): its own import line, as above.
 import { balanceEnabled } from "./flags";
+// Brief 08 (BB-wave2-231126/b08): its own import line, as above.
+import { oneMonthGuaranteeEnabled } from "./flags";
 
 afterEach(() => vi.unstubAllEnvs());
 
@@ -366,5 +368,44 @@ describe("balanceEnabled()", () => {
   it("server only: next.config.mjs does not contain it", () => {
     const config = readFileSync(path.resolve(__dirname, "../../../next.config.mjs"), "utf8");
     expect(config).not.toContain("DFY_SAVED_CARD_BALANCE_ENABLED");
+  });
+});
+
+describe("oneMonthGuaranteeEnabled()", () => {
+  it.each([
+    ["unset", undefined],
+    ["empty", ""],
+    ["false", "false"],
+    ["TRUE (case matters)", "TRUE"],
+    ["1", "1"],
+    ["a typo", "ture"],
+  ])("off when %s", (_label, value) => {
+    vi.stubEnv("ONE_MONTH_GUARANTEE_ENABLED", value as string);
+    expect(oneMonthGuaranteeEnabled()).toBe(false);
+  });
+
+  it("on only for the literal \"true\" (trimmed), read at call time", () => {
+    vi.stubEnv("ONE_MONTH_GUARANTEE_ENABLED", " true\n");
+    expect(oneMonthGuaranteeEnabled()).toBe(true);
+    vi.stubEnv("ONE_MONTH_GUARANTEE_ENABLED", "");
+    expect(oneMonthGuaranteeEnabled()).toBe(false);
+  });
+
+  it("stands alone: the balance, deposit and invoice switches neither turn it on nor off", () => {
+    vi.stubEnv("ONE_MONTH_GUARANTEE_ENABLED", "true");
+    vi.stubEnv("DFY_SAVED_CARD_BALANCE_ENABLED", "");
+    vi.stubEnv("DEPOSIT_LINK_ENABLED", "");
+    vi.stubEnv("NANNY_INVOICES_ENABLED", "");
+    expect(oneMonthGuaranteeEnabled()).toBe(true);
+    vi.stubEnv("ONE_MONTH_GUARANTEE_ENABLED", "");
+    vi.stubEnv("DFY_SAVED_CARD_BALANCE_ENABLED", "true");
+    vi.stubEnv("DEPOSIT_LINK_ENABLED", "true");
+    vi.stubEnv("NANNY_INVOICES_ENABLED", "true");
+    expect(oneMonthGuaranteeEnabled()).toBe(false);
+  });
+
+  it("server only: next.config.mjs does not contain it", () => {
+    const config = readFileSync(path.resolve(__dirname, "../../../next.config.mjs"), "utf8");
+    expect(config).not.toContain("ONE_MONTH_GUARANTEE_ENABLED");
   });
 });
