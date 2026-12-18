@@ -13,6 +13,12 @@
  * are preferred for production because they limit blast radius if
  * compromised.
  *
+ * Brief 09: production runs on live Stripe or not at all. On Vercel's
+ * production deployment (`VERCEL_ENV=production`) any `STRIPE_MODE` but
+ * `live` is refused before a client is built or a mode is handed out, so
+ * every Stripe call fails and the server log names the setting (never a
+ * value). Preview, a laptop and CI are unchanged.
+ *
  * Server-only. Importing this from a `'use client'` module will fail at
  * build time because Stripe's Node SDK is not browser-safe.
  */
@@ -38,9 +44,27 @@ function readMode(): StripeMode {
   const raw = process.env.STRIPE_MODE;
   if (raw === "live") return "live";
   if (raw === "test") return "test";
-  throw new Error(
-    `STRIPE_MODE must be 'test' or 'live' — got ${JSON.stringify(raw)}`,
-  );
+  // The setting is named, never echoed (brief 09 §0.1).
+  throw new Error("STRIPE_MODE must be 'test' or 'live'");
+}
+
+const PRODUCTION_REFUSAL = "production requires STRIPE_MODE=live";
+
+/**
+ * True on Vercel's production deployment only. The preview reads `preview`,
+ * `vercel dev` reads `development`, and a laptop or CI has none. `NODE_ENV`
+ * can't tell them apart: the preview also builds and serves in production
+ * mode. Read on the server at run time; never inlined into a build.
+ */
+export function isProductionDeployment(): boolean {
+  return process.env.VERCEL_ENV === "production";
+}
+
+/** Brief 09: on production, any mode but `live` is refused, with one log line naming the setting. */
+function assertLiveOnProduction(mode: StripeMode): void {
+  if (mode === "live" || !isProductionDeployment()) return;
+  console.error(`[stripe] refused: ${PRODUCTION_REFUSAL}`);
+  throw new Error(PRODUCTION_REFUSAL);
 }
 
 function assertKeyMatchesMode(secretKey: string, mode: StripeMode): void {
@@ -62,13 +86,15 @@ function assertKeyMatchesMode(secretKey: string, mode: StripeMode): void {
 
 /**
  * Returns the lazily-constructed Stripe client. Reads + validates env on
- * first call; subsequent calls return the cached instance.
+ * first call; subsequent calls return the cached instance. A refused call
+ * caches nothing, so every later call is checked again.
  */
 export function getStripeClient(): Stripe {
   if (cachedClient) return cachedClient;
 
   const secretKey = readEnv("STRIPE_SECRET_KEY");
   const mode = readMode();
+  assertLiveOnProduction(mode);
   assertKeyMatchesMode(secretKey, mode);
 
   cachedClient = new Stripe(secretKey, {
@@ -85,10 +111,14 @@ export function getStripeClient(): Stripe {
 
 /**
  * Returns the resolved Stripe mode without forcing client construction.
- * Useful for UI gating (e.g. "TEST MODE" badge) that doesn't need the SDK.
+ * Read by the payment page's publishable-key check. Throws on production
+ * unless the mode is `live` (brief 09 §6); its caller turns that into
+ * "not available".
  */
 export function getStripeMode(): StripeMode {
-  return readMode();
+  const mode = readMode();
+  assertLiveOnProduction(mode);
+  return mode;
 }
 
 /**
