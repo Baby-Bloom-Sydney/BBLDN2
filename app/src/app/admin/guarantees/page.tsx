@@ -1,7 +1,9 @@
 import { notFound } from "next/navigation";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { requireAdmin } from "@/lib/admin/require-admin";
+import { oneMonthGuaranteeEnabled } from "@/lib/features/flags";
 import { GuaranteesClient } from "./GuaranteesClient";
+import { OneMonthView } from "./OneMonthView";
 import { isPromise } from "./rules";
 import type { GuaranteeListRow } from "./types";
 
@@ -85,7 +87,7 @@ export default async function AdminGuaranteesPage() {
         The ledger of every guarantee outcome — record one after the call. {rows.length} recorded
         {readErr ? " · the list could not be read, try again" : ""}.
       </p>
-      <GuaranteesClient rows={rows} placementCount={placementCount ?? 0} />
+      {oneMonthGuaranteeEnabled() ? <OneMonthView rows={rows} /> : <GuaranteesClient rows={rows} placementCount={placementCount ?? 0} />}
     </div>
   );
 }
