@@ -64,7 +64,7 @@ beforeEach(() => {
   h.proveAdmin.mockReset().mockResolvedValue(PROOF);
   h.readGoodwillLog.mockReset().mockResolvedValue(LOG);
   h.readFamilyMoney.mockReset().mockResolvedValue(
-    new Map([
+    new Map<string, unknown>([
       [OLIVIA, moneyOf([refund(15_000, "2027-02-20T09:00:00.000Z", "deposit"), refund(15_000, "2027-03-02T09:00:00.000Z", "deposit")])],
       [AHMED, { status: "failed" }],
     ]),

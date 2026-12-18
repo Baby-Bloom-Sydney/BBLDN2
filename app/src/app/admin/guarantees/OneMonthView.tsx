@@ -66,7 +66,7 @@ function refundOf(owner: Owner | undefined, money: ReadonlyMap<string, MoneyRead
 async function readLedgerRefunds(proof: AdminProof, admin: AdminClient, rows: readonly GuaranteeListRow[]): Promise<Readonly<Record<string, LedgerRefund>>> {
   const rowIds = rows.filter((r) => r.promise === "G2").map((r) => r.id);
   if (rowIds.length === 0) return Object.freeze({});
-  const allFailed = (): Readonly<Record<string, LedgerRefund>> => Object.freeze(Object.fromEntries(rowIds.map((r) => [r, "failed"])));
+  const allFailed = (): Readonly<Record<string, LedgerRefund>> => Object.freeze(Object.fromEntries(rowIds.map((r): [string, LedgerRefund] => [r, "failed"])));
   try {
     const owners = await readOwners(admin, rowIds);
     if (owners === null) return allFailed();
