@@ -60,3 +60,35 @@ describe("readPublishableKey", () => {
     expect(readPublishableKey()).toEqual({ ok: false });
   });
 });
+
+describe("readPublishableKey on production (brief 09 §6, plan 09 step 5)", () => {
+  it("production + STRIPE_MODE=test + a test key → not available; the refusal names STRIPE_MODE, no key logged", () => {
+    vi.stubEnv("VERCEL_ENV", "production");
+    vi.stubEnv("STRIPE_MODE", "test");
+    vi.stubEnv("NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY", TEST_KEY);
+    expect(readPublishableKey()).toEqual({ ok: false });
+    expect(JSON.stringify(log.mock.calls)).toContain("production requires STRIPE_MODE=live");
+    expect(JSON.stringify(log.mock.calls)).not.toMatch(/[ps]k_(test|live)_/);
+  });
+
+  it("production + STRIPE_MODE=live + a live key → handed back", () => {
+    vi.stubEnv("VERCEL_ENV", "production");
+    vi.stubEnv("STRIPE_MODE", "live");
+    vi.stubEnv("NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY", LIVE_KEY);
+    expect(readPublishableKey()).toEqual({ ok: true, key: LIVE_KEY });
+  });
+
+  it("production + STRIPE_MODE=live + a test key → not available", () => {
+    vi.stubEnv("VERCEL_ENV", "production");
+    vi.stubEnv("STRIPE_MODE", "live");
+    vi.stubEnv("NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY", TEST_KEY);
+    expect(readPublishableKey()).toEqual({ ok: false });
+  });
+
+  it.each(["preview", undefined])("VERCEL_ENV=%s + STRIPE_MODE=test + a test key → handed back, as today", (vercelEnv) => {
+    vi.stubEnv("VERCEL_ENV", vercelEnv);
+    vi.stubEnv("STRIPE_MODE", "test");
+    vi.stubEnv("NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY", TEST_KEY);
+    expect(readPublishableKey()).toEqual({ ok: true, key: TEST_KEY });
+  });
+});

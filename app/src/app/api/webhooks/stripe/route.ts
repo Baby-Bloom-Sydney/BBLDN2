@@ -41,12 +41,16 @@
  *     verification.
  *   - Two concurrent deliveries lose the INSERT race; only one runs the
  *     handler. The other returns 200 immediately.
+ *   - Brief 09: on the production deployment, a correctly signed event whose
+ *     `livemode` is not `true` gets 400 before the event row: no row, no
+ *     handler. Preview and local handle test events as before.
  */
 
 import { NextRequest, NextResponse } from "next/server";
 import type Stripe from "stripe";
 
 import { createAdminClient } from "@/lib/supabase/admin";
+import { isProductionDeployment } from "@/lib/stripe/client";
 import { verifyWebhookSignature } from "@/lib/stripe/webhooks";
 import { handleDfyLinkCompleted } from "@/lib/payments/dfy-webhook";
 import { isBalanceIntent } from "@/lib/payments/balance/marker";
@@ -102,6 +106,12 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
   } catch (err) {
     console.error("[stripe-webhook] signature verification failed", err);
     return new NextResponse("Invalid signature", { status: 400 });
+  }
+
+  // Brief 09: production takes live events only. Anything but `livemode: true` is refused before the event row.
+  if (isProductionDeployment() && event.livemode !== true) {
+    console.error("[stripe-webhook] test-mode event refused on production", event.id, event.type);
+    return new NextResponse("Test-mode event refused", { status: 400 });
   }
 
   const admin = createAdminClient();
