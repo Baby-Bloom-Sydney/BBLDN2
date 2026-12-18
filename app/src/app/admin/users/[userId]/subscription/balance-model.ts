@@ -20,6 +20,8 @@ import { currentTerms, type BillTerms } from "@/lib/payments/balance/terms";
 import type { BillView } from "@/lib/payments/balance/view";
 
 const MINUS = "−";
+/** The admin's short name for the family's "Nanny Placement Guarantee" (BAI 2026-12-18, OPEN §5d.2). */
+export const GUARANTEE_SHORT_NAME = "Placement Guarantee";
 const GUARANTEES_HREF = "/admin/guarantees";
 /** Zero pounds with no pence, as the brief's "Close bill at …" button writes it. */
 const ZERO = new Intl.NumberFormat(APP_LOCALE, { style: "currency", currency: PRICES.currency.toUpperCase(), maximumFractionDigits: 0 }).format(0);
@@ -77,6 +79,7 @@ const minus = (pence: number): string => (pence > 0 ? `${MINUS}${formatPence(pen
 const isApproved = (bill: Bill | null): bill is Bill & { readonly approvedAt: string } => bill !== null && bill.approvedAt !== null;
 const firstLineOf = (panel: BillPanel): BillLine | undefined => panel.lines.find((l) => l.kind === "first_week");
 const goodwillOf = (panel: BillPanel): readonly BillLine[] => panel.lines.filter((l) => l.kind === "goodwill");
+const guaranteeLabel = (note: string | null): string => (note === null ? GUARANTEE_SHORT_NAME : `${note} · ${GUARANTEE_SHORT_NAME}`);
 const nameOf = (view: BillView, nannyId: string | null) => (nannyId === null ? undefined : view.nannies[nannyId]);
 /** The first-week line carries only its placement; the view names that placement's nanny. */
 const firstWeekNanny = (view: BillView, line: BillLine) => nameOf(view, line.nannyId ?? view.firstWeekNannyId);
@@ -145,7 +148,7 @@ function depositRow(panel: BillPanel): ModelLine {
 function linesOf(view: BillView, terms: BillTerms): readonly ModelLine[] {
   const locked = isApproved(view.panel.bill);
   const goodwill = goodwillOf(view.panel).map((l): ModelLine => ({
-    key: l.id, label: l.note ?? "Goodwill", amount: l.amountPence === null ? null : minus(l.amountPence),
+    key: l.id, label: guaranteeLabel(l.note), amount: l.amountPence === null ? null : minus(l.amountPence),
     detail: nameOf(view, l.nannyId)?.full ?? null, lineId: locked ? null : l.id, added: `added ${formatAuDate(l.createdAt)}`,
   }));
   const fee: ModelLine = { key: "fee", label: "Placement fee", amount: formatPence(terms.feePence), detail: null, lineId: null, added: null };
