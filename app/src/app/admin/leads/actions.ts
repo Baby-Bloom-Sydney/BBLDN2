@@ -575,11 +575,12 @@ export async function updateNannyAvailability(
     if (upsertErr) return envelopeError("updateNannyAvailability", upsertErr);
 
     // Audit log — best-effort, do not roll back schedule on failure.
+    // FIXES F-4: the real columns and an action type the CHECK allows; the admin is `operator`.
     try {
-      await supa.from("activity_logs").insert({
+      const { error: insertErr } = await supa.from("activity_logs").insert({
         user_id: input.nanny_user_id,
-        action: "availability_updated_by_admin",
-        details: {
+        action_type: "nanny_availability_updated",
+        action_details: {
           operator,
           before: previous
             ? {
@@ -593,6 +594,9 @@ export async function updateNannyAvailability(
           },
         },
       });
+      if (insertErr) {
+        console.error("[leads:updateNannyAvailability] audit log failed:", insertErr);
+      }
     } catch (logErr) {
       console.error(
         "[leads:updateNannyAvailability] audit log failed:",
