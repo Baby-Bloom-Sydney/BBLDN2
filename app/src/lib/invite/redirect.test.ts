@@ -84,4 +84,33 @@ describe("isSafeInternalPath", () => {
     expect(isSafeInternalPath(null)).toBe(false);
     expect(isSafeInternalPath("")).toBe(false);
   });
+
+  // F-5: the browser strips tabs and newlines and reads `\` as `/`, so these resolve to another site.
+  it("rejects values that a browser resolves to another site", () => {
+    expect(isSafeInternalPath("/\t/evil.com")).toBe(false);
+    expect(isSafeInternalPath("/\n/evil.com")).toBe(false);
+    expect(isSafeInternalPath("/\r/evil.com")).toBe(false);
+    expect(isSafeInternalPath("/\t\t/evil.com/path")).toBe(false);
+    expect(isSafeInternalPath("/\\/evil.com")).toBe(false);
+    expect(isSafeInternalPath("\t//evil.com")).toBe(false);
+  });
+
+  it("rejects the decoded form of an encoded off-site redirect", () => {
+    // `?redirect=%2F%09%2Fevil.com` and `%2F%2Fevil.com`, as `searchParams.get` hands them over.
+    expect(isSafeInternalPath(new URLSearchParams("r=%2F%09%2Fevil.com").get("r"))).toBe(false);
+    expect(isSafeInternalPath(new URLSearchParams("r=%2F%0A%2Fevil.com").get("r"))).toBe(false);
+    expect(isSafeInternalPath(new URLSearchParams("r=%2F%2Fevil.com").get("r"))).toBe(false);
+    expect(isSafeInternalPath(new URLSearchParams("r=%2F%5Cevil.com").get("r"))).toBe(false);
+  });
+
+  it("still accepts real internal paths with a query string and a hash", () => {
+    expect(isSafeInternalPath("/parent?t=childcare&s=nannies&v=matches")).toBe(true);
+    expect(isSafeInternalPath("/matchmaking/call?next=%2Fparent%3Ft%3Dchildcare")).toBe(true);
+    expect(isSafeInternalPath("/nanny/dashboard#jobs")).toBe(true);
+    expect(isSafeInternalPath("/invite/ABCD-2345?auto=1")).toBe(true);
+  });
+
+  it("accepts a still-encoded slash, which stays on this site", () => {
+    expect(isSafeInternalPath("/%2F/evil.com")).toBe(true);
+  });
 });
