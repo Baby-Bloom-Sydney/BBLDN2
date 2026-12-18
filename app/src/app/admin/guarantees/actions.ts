@@ -15,6 +15,8 @@
 import { revalidatePath } from "next/cache";
 import { requireAdmin } from "@/lib/admin/require-admin";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { oneMonthGuaranteeEnabled } from "@/lib/features/flags";
+import { oneMonthRule } from "./one-month";
 import {
   g2WindowState,
   g4Enabled,
@@ -47,7 +49,7 @@ export type RecordResult =
   | { ok: true; id: string }
   | {
       ok: false;
-      error: GuaranteeInputError | "not_authorized" | "not_a_family" | "g4_not_enabled" | "already_recorded" | "save_failed";
+      error: GuaranteeInputError | "not_authorized" | "not_a_family" | "g4_not_enabled" | "already_recorded" | "save_failed" | "promise_retired";
     };
 
 const escapeLike = (s: string) => s.replace(/[\\%_]/g, (c) => `\\${c}`);
@@ -134,7 +136,11 @@ export async function recordGuarantee(input: unknown): Promise<RecordResult> {
   if (authError) return { ok: false, error: "not_authorized" };
   const parsed = validateGuaranteeInput(input);
   if (!parsed.ok) return { ok: false, error: parsed.error };
-  const v = parsed.value;
+  // Brief 08: with the one-month guarantee on, only money back (G2) and "we keep looking" (G5, no payout) are
+  // recorded. The rule runs before the first read, so a refusal reads and writes nothing (plan 08 R1).
+  const ruled = oneMonthGuaranteeEnabled() ? oneMonthRule(parsed.value) : parsed;
+  if (!ruled.ok) return { ok: false, error: ruled.error };
+  const v = ruled.value;
 
   const admin = createAdminClient();
   const family = await isFamily(admin, v.parentUserId);
