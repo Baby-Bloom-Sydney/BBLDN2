@@ -26,20 +26,27 @@ export function resolveInviteRedirect(
   return `/invite/${rawToken}?auto=1`;
 }
 
+/** A dummy origin to resolve against; `https` so `\` reads as `/`, as in a browser. */
+const SAME_ORIGIN_BASE = new URL("https://internal-path.invalid");
+
 /**
  * Same-origin redirect guard for any user-supplied `?redirect=` param.
- * Accepts only absolute paths (starting with a single `/`); rejects
- * scheme-relative URLs (`//evil.com`), absolute URLs, and anything
- * non-string. Pair with `resolveInviteRedirect` so an attacker can't
- * bypass the invite check by also setting `?redirect=https://evil.com`.
+ * Accepts only absolute paths (starting with `/`) that a browser resolves
+ * to this site; rejects scheme-relative URLs (`//evil.com`), absolute URLs,
+ * and anything non-string. Pair with `resolveInviteRedirect` so an attacker
+ * can't bypass the invite check by also setting `?redirect=https://evil.com`.
+ *
+ * F-5 (BB-wave2-231126/f5): a browser strips tabs and newlines and reads
+ * `\` as `/`, so `/\t/evil.com` becomes `//evil.com`. The value is resolved
+ * the way a browser would and kept only if it stays on the same origin
+ * (as `lib/calls/next-path.ts` does).
  */
 export function isSafeInternalPath(value: string | null): value is string {
   if (typeof value !== "string") return false;
-  if (value.length === 0) return false;
-  // Must start with `/` and the second char must NOT be `/` (which
-  // would be a scheme-relative URL like `//evil.com/path`).
-  if (value[0] !== "/" || value[1] === "/") return false;
-  // Disallow backslash variants used to confuse some legacy parsers.
-  if (value[1] === "\\") return false;
-  return true;
+  if (value.length === 0 || value[0] !== "/") return false;
+  try {
+    return new URL(value, SAME_ORIGIN_BASE).origin === SAME_ORIGIN_BASE.origin;
+  } catch {
+    return false;
+  }
 }
