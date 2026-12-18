@@ -32,6 +32,7 @@ exports[`server action modules > export the reviewed list of actions (adding one
   "app/admin/cohorts/actions.ts setCohortPlaces",
   "app/admin/guarantees/actions.ts findGuaranteeFamily",
   "app/admin/guarantees/actions.ts recordGuarantee",
+  "app/admin/guarantees/one-month-actions.ts findOneMonthFamily",
   "app/admin/katie-proposals/actions.ts reviewProposal",
   "app/admin/leads/actions.ts assignOperator",
   "app/admin/leads/actions.ts bulkMoveToDormant",
