@@ -67,7 +67,12 @@ describe("buildBalanceModel — before the first placement", () => {
 
   it("a goodwill line added before the placement shows, removable, with when it was added", () => {
     const m = buildBalanceModel(view({ bill: null, lines: [goodwillLine() as never], currentPlacementId: null, firstWeek: null }), BEFORE_DUE);
-    expect(m.lines.at(-1)).toMatchObject({ label: "Mia's first week, after the first nanny didn't work out", amount: `${MINUS}£300.00`, lineId: GW, added: "added 6 Feb 2027" });
+    expect(m.lines.at(-1)).toMatchObject({ label: "Mia's first week, after the first nanny didn't work out · Placement Guarantee", amount: `${MINUS}£300.00`, lineId: GW, added: "added 6 Feb 2027" });
+  });
+
+  it("a guarantee line with no reason still names the Placement Guarantee", () => {
+    const m = buildBalanceModel(view({ bill: null, lines: [goodwillLine({ note: null }) as never], currentPlacementId: null, firstWeek: null }), BEFORE_DUE);
+    expect(m.lines.at(-1)).toMatchObject({ label: "Placement Guarantee", lineId: GW });
   });
 
   it("no deposit paid → the deposit line reads £0.00", () => {

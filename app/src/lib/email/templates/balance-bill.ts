@@ -40,6 +40,8 @@ export interface BalanceBillEmailParams {
 }
 
 const MINUS = "−";
+/** What a family sees after each extra-cover line (BAI 2026-12-18, OPEN §5d.2). */
+const GUARANTEE_NAME = "Nanny Placement Guarantee";
 const PARAGRAPH = "font-size:15px;color:#475569;line-height:1.6;margin:0 0 12px;";
 const LINE = "font-size:15px;color:#1e293b;line-height:1.6;margin:0 0 4px;";
 
@@ -61,7 +63,7 @@ function linesOf(p: BalanceBillEmailParams): readonly string[] {
   const lines = [`Placement fee: ${formatPence(p.terms.feePence)}`];
   if (p.depositCreditPence > 0) lines.push(`Deposit paid: ${minus(p.depositCreditPence)}`);
   lines.push(`First week: ${hours} hrs × ${formatPence(p.terms.flatHourlyPence)} = ${minus(p.firstWeek.pence)}`);
-  p.goodwill.forEach((g) => lines.push(`${g.note.trim()}: ${minus(g.pence)}`));
+  p.goodwill.forEach((g) => lines.push(`${g.note.trim()} (${GUARANTEE_NAME}): ${minus(g.pence)}`));
   const balance = p.owedBackPence > 0 ? minus(p.owedBackPence) : formatPence(p.duePence);
   return [...lines.map(escapeText), `<strong>${escapeText(`Balance: ${balance}`)}</strong>`];
 }

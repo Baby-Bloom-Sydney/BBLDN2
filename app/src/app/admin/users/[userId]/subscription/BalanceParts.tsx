@@ -13,7 +13,7 @@ import { poundsToPence } from "@/app/admin/guarantees/rules";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { isBillHours } from "@/lib/payments/balance/calc";
-import type { BalanceModel, CheckinTick, CheckinsModel } from "./balance-model";
+import { GUARANTEE_SHORT_NAME, type BalanceModel, type CheckinTick, type CheckinsModel } from "./balance-model";
 import { BUTTON, QUIET_BUTTON } from "./DepositParts";
 
 const NOTE_MAX = 500;
@@ -108,14 +108,14 @@ export function GoodwillForm({ pending, onAdd }: { readonly pending: boolean; re
   return (
     <form onSubmit={submitWith(() => void add())} className="flex flex-wrap items-end gap-3">
       <div className="space-y-1">
-        <Label htmlFor={`${id}-amount`} className="text-xs text-slate-600">Goodwill amount (£)</Label>
+        <Label htmlFor={`${id}-amount`} className="text-xs text-slate-600">{GUARANTEE_SHORT_NAME} amount (£)</Label>
         <Input id={`${id}-amount`} inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} className={`w-28 ${FIELD}`} />
       </div>
       <div className="min-w-0 flex-1 space-y-1">
-        <Label htmlFor={`${id}-note`} className="text-xs text-slate-600">Goodwill reason (the family sees this on their bill)</Label>
+        <Label htmlFor={`${id}-note`} className="text-xs text-slate-600">What it covers (the family sees this on their bill)</Label>
         <Input id={`${id}-note`} value={note} maxLength={NOTE_MAX} onChange={(e) => setNote(e.target.value)} className={FIELD} />
       </div>
-      <button type="submit" disabled={pending || !ready} className={ACTION_BUTTON}>Add goodwill line</button>
+      <button type="submit" disabled={pending || !ready} className={ACTION_BUTTON}>Add {GUARANTEE_SHORT_NAME} line</button>
     </form>
   );
 }

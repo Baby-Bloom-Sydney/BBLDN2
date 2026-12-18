@@ -81,9 +81,9 @@ describe("balanceBillEmail — the final wording (B)", () => {
     expect(balanceBillEmail(base()).html).toMatch(/<strong>Balance: £790\.00<\/strong>/);
   });
 
-  it("each goodwill line: its reason, then minus the amount", () => {
+  it("each guarantee line: its reason, the Nanny Placement Guarantee name, then minus the amount", () => {
     const text = textOf(balanceBillEmail(base({ goodwill: [{ note: "Mia Jones's first week", pence: 30_000 }], duePence: 49_000 })).html);
-    expect(text).toContain(`First week: 28 hrs × £20.00 = ${MINUS}£560.00 Mia Jones's first week: ${MINUS}£300.00 Balance: £490.00`);
+    expect(text).toContain(`First week: 28 hrs × £20.00 = ${MINUS}£560.00 Mia Jones's first week (Nanny Placement Guarantee): ${MINUS}£300.00 Balance: £490.00`);
   });
 
   it("hours over the cap show the capped hours the amount was made from", () => {
@@ -96,7 +96,7 @@ describe("balanceBillEmail — the final wording (B)", () => {
   });
 
   it("£0: nothing more to pay", () => {
-    const text = textOf(balanceBillEmail(base({ duePence: 0, goodwill: [{ note: "Goodwill", pence: 60_000 }], firstWeek: { hours: 37.5, pence: 75_000 } })).html);
+    const text = textOf(balanceBillEmail(base({ duePence: 0, goodwill: [{ note: "Extra trial week with Sophie", pence: 60_000 }], firstWeek: { hours: 37.5, pence: 75_000 } })).html);
     expect(text).toContain("Balance: £0.00 There's nothing more to pay. Thank you.");
   });
 
@@ -131,6 +131,6 @@ describe("balanceBillEmail — names from data", () => {
     expect(html).not.toMatch(/<b>|<img|<script>|<i>/);
     expect(html).toContain("Hi &lt;b&gt;&quot;O&#39;Liv&amp;ia&quot;&lt;/b&gt;,");
     expect(html).toContain("after &lt;img src=x&gt;'s first week");
-    expect(html).toContain("&lt;script&gt;x&lt;/script&gt;");
+    expect(html).toContain("&lt;script&gt;x&lt;/script&gt; (Nanny Placement Guarantee):");
   });
 });

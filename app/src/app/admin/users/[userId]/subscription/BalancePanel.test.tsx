@@ -137,12 +137,12 @@ describe("BalancePanel — before approval", () => {
     expect(h.setBalanceHours).toHaveBeenCalledWith(PARENT, { source: "hand", hours: 28, reason: null });
   });
 
-  it("Add goodwill line sends the pence and the reason, kind goodwill", async () => {
+  it("Add Placement Guarantee line sends the pence and the reason, kind goodwill", async () => {
     show(ok());
-    const add = button("Add goodwill line");
-    await userEvent.type(screen.getByLabelText("Goodwill amount (£)"), "300");
+    const add = button("Add Placement Guarantee line");
+    await userEvent.type(screen.getByLabelText("Placement Guarantee amount (£)"), "300");
     expect(add).toBeDisabled();
-    await userEvent.type(screen.getByLabelText("Goodwill reason (the family sees this on their bill)"), "Mia's first week");
+    await userEvent.type(screen.getByLabelText("What it covers (the family sees this on their bill)"), "Mia's first week");
     await userEvent.click(add);
     expect(h.addBalanceGoodwill).toHaveBeenCalledWith(PARENT, { kind: "goodwill", pence: 30_000, note: "Mia's first week" });
   });
@@ -150,14 +150,14 @@ describe("BalancePanel — before approval", () => {
   it("a refused goodwill line keeps what was typed; an added one clears the form", async () => {
     h.addBalanceGoodwill.mockResolvedValueOnce({ ok: false, error: "approved" });
     show(ok());
-    const amount = screen.getByLabelText("Goodwill amount (£)");
-    const reason = screen.getByLabelText("Goodwill reason (the family sees this on their bill)");
+    const amount = screen.getByLabelText("Placement Guarantee amount (£)");
+    const reason = screen.getByLabelText("What it covers (the family sees this on their bill)");
     await userEvent.type(amount, "300");
     await userEvent.type(reason, "Mia's first week");
-    await userEvent.click(button("Add goodwill line"));
+    await userEvent.click(button("Add Placement Guarantee line"));
     expect(await screen.findByRole("alert")).toHaveTextContent("The bill is approved — its lines are locked.");
     expect([amount, reason].map((i) => (i as HTMLInputElement).value)).toEqual(["300", "Mia's first week"]);
-    await userEvent.click(button("Add goodwill line"));
+    await userEvent.click(button("Add Placement Guarantee line"));
     expect(h.addBalanceGoodwill).toHaveBeenCalledTimes(2);
     expect([amount, reason].map((i) => (i as HTMLInputElement).value)).toEqual(["", ""]);
   });
@@ -183,7 +183,7 @@ describe("BalancePanel — before approval", () => {
   it("Remove on a goodwill line sends its id; a refusal shows as an alert", async () => {
     h.removeBalanceLine.mockResolvedValue({ ok: false, error: "approved" });
     show(ok({ lines: [firstLine() as never, goodwill as never] }));
-    await userEvent.click(button("Remove Mia's first week"));
+    await userEvent.click(button("Remove Mia's first week · Placement Guarantee"));
     expect(h.removeBalanceLine).toHaveBeenCalledWith(PARENT, { lineId: GW });
     expect(await screen.findByRole("alert")).toHaveTextContent("The bill is approved — its lines are locked.");
   });
