@@ -636,10 +636,11 @@ export async function deactivateNannyAccount(): Promise<{
     return { success: false, error: "Failed to deactivate account" };
   }
 
+  // FIXES F-3: the real columns and an action type the CHECK allows (as F-2 for parents).
   await admin.from("activity_logs").insert({
     user_id: user.id,
-    action: "account_deactivated",
-    details: { deactivated_by: "user" },
+    action_type: "profile_deactivated",
+    action_details: { deactivated_by: "user", role: "nanny" },
   });
 
   await supabase.auth.signOut();
