@@ -17,6 +17,7 @@
  */
 
 const NOTHING = 0;
+const NOT_PAID = Object.freeze({ status: "not_paid" } as const);
 
 export type DepositMethod = "card" | "bank_transfer";
 export type BillChargeState = "charging" | "failed" | "link" | "paid" | "closed";
@@ -168,13 +169,13 @@ function owedBackOf(row: MoneyRow, refunds: readonly MatchedRefund[]): OwedBack 
 }
 
 function depositOf(row: MoneyRow): DepositPaid | null {
-  if (row.depositPaidAt === null) return { status: "not_paid" };
+  if (row.depositPaidAt === null) return NOT_PAID;
   if (row.depositPence === null) return null;
   return Object.freeze({ status: "paid", pence: row.depositPence, paidAt: row.depositPaidAt, method: row.depositMethod });
 }
 
 function balanceOf(row: MoneyRow): BalancePaid | null {
-  if (row.billPaidAt === null) return { status: "not_paid" };
+  if (row.billPaidAt === null) return NOT_PAID;
   if (row.balancePence === null) return null;
   if (row.billChargeState === "closed") return Object.freeze({ status: "closed", pence: row.balancePence, closedAt: row.billPaidAt });
   return Object.freeze({ status: "paid", pence: row.balancePence, paidAt: row.billPaidAt });
@@ -184,7 +185,7 @@ const paidPence = (p: DepositPaid | BalancePaid): number => (p.status === "not_p
 
 function noPlan(parentUserId: string): FamilyMoney {
   return Object.freeze({
-    parentUserId, hasPlan: false, isDfy: false, deposit: { status: "not_paid" }, balance: { status: "not_paid" },
+    parentUserId, hasPlan: false, isDfy: false, deposit: NOT_PAID, balance: NOT_PAID,
     refundedPence: NOTHING, feeActuallyPaidPence: NOTHING, owedBack: null, depositRefund: null, confirmed: null,
     currentPlacementId: null, windowEndsAt: null, paymentIds: Object.freeze({ deposit: null, balance: null }), refunds: Object.freeze([]),
   });
