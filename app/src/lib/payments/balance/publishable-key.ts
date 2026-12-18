@@ -1,6 +1,6 @@
 /**
  * The Stripe publishable key for the family's payment page (plan 07 row `publishable-key.ts`, §3 C6, §12 "09"). The
- * one reader of the key for `/balance`; brief 09 adds its production refusal of a test key here.
+ * one reader of the key for `/balance`; brief 09's production refusal reaches it through `getStripeMode()`.
  *
  * - Read on the server, at request time: the name is looked up indirectly, so Next.js never inlines it into a build.
  *   The page passes the key to its client as a prop.
