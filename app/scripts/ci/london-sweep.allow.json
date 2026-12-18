@@ -3106,5 +3106,19 @@
     "match": "WWCC",
     "owner": "cleanup",
     "note": "D-4 kept name: imports submitWWCCSection (name kept); renaming is cleanup's (BB-wave1-041126, 2026-11-09)."
+  },
+  {
+    "rule": "currency",
+    "file": "app/src/lib/guarantees/read-money.ts",
+    "match": "approved_amount_aud_cents",
+    "owner": "cleanup",
+    "note": "Brief 08 (BB-wave2-231126/b08, 2026-12-18): `refund_requests.approved_amount_aud_cents` is a database column name holding pence in London (brief 08 §4 risk 2); the guarantees money reader selects and parses it. Renaming a column is schema — cleanup (03-triage.md §6), with the dossier's matching entry."
+  },
+  {
+    "rule": "currency",
+    "file": "app/src/lib/guarantees/read-money.test.ts",
+    "match": "approved_amount_aud_cents",
+    "owner": "cleanup",
+    "note": "Brief 08 (BB-wave2-231126/b08, 2026-12-18): the reader's test rows carry the same column name (`refund_requests.approved_amount_aud_cents`, pence). Goes with the reader's entry at the *_aud_cents → *_pence rename (03-triage.md §6)."
   }
 ]
