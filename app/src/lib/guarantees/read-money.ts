@@ -8,7 +8,7 @@
  *   columns) and the processed `refund_requests` rows. The refund amount is read from `approved_amount_aud_cents`,
  *   which holds pence in London (brief 08 §4 risk 2; the rename is clean-up's).
  * - Every row is zod-parsed. A failed read fails every family asked for; a row that doesn't fit fails its own family.
- *   A failed family shows "Could not read payments", never £0.00. Logs carry codes only.
+ *   A failed family shows "Could not read payments", never a zero figure. Logs carry codes only.
  *
  * BB-wave2-231126/b08, 2026-12-18.
  */
