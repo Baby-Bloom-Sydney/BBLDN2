@@ -30,6 +30,25 @@ export interface SendEmailResult {
   error?: string;
 }
 
+// F-6 (BB-wave2-231126/f6): the server log never carries a recipient's
+// address. It names the email type and the user id; an error is logged by
+// its code or name only, because its message or the object itself (a
+// provider error, a database row) can quote the address. The full message
+// still goes back to the caller and into the `email_logs` row.
+
+/** Who an email was for, as the server log may say it. */
+function recipientLabel(recipientUserId: string | undefined): string {
+  return recipientUserId ? `user ${recipientUserId}` : "no user id";
+}
+
+/** An error as the server log may say it: its code, else its name. */
+function errorTag(err: unknown): string {
+  if (typeof err !== "object" || err === null) return "unknown";
+  if ("code" in err && typeof err.code === "string" && err.code) return err.code;
+  if ("name" in err && typeof err.name === "string" && err.name) return err.name;
+  return "unknown";
+}
+
 export async function sendEmail(
   params: SendEmailParams,
 ): Promise<SendEmailResult> {
@@ -63,7 +82,7 @@ export async function sendEmail(
       providerMessageId: "dry-run",
     }).catch(() => {});
     console.log(
-      `[Email] DRY-RUN — would send ${emailType} to ${recipientEmail}`,
+      `[Email] DRY-RUN — would send ${emailType} to ${recipientLabel(recipientUserId)}`,
     );
     return { success: true, messageId: "dry-run" };
   }
@@ -80,7 +99,9 @@ export async function sendEmail(
     });
 
     if (error) {
-      console.error("[Email] Resend error:", error);
+      console.error(
+        `[Email] Resend error (${errorTag(error)}) for ${emailType} to ${recipientLabel(recipientUserId)}`,
+      );
       await logEmail({
         recipientUserId,
         recipientEmail,
@@ -108,12 +129,14 @@ export async function sendEmail(
     });
 
     console.log(
-      `[Email] Sent ${emailType} to ${recipientEmail} (${messageId})`,
+      `[Email] Sent ${emailType} to ${recipientLabel(recipientUserId)} (${messageId})`,
     );
     return { success: true, messageId };
   } catch (err) {
     const message = err instanceof Error ? err.message : "Unknown error";
-    console.error("[Email] Send exception:", message);
+    console.error(
+      `[Email] Send exception (${errorTag(err)}) for ${emailType} to ${recipientLabel(recipientUserId)}`,
+    );
 
     await logEmail({
       recipientUserId,
@@ -189,7 +212,9 @@ export async function sendBatchEmails(emails: BatchEmailItem[]): Promise<{
       const { data, error } = await resend.batch.send(payload);
 
       if (error) {
-        console.error("[Email] Batch API error:", error);
+        console.error(
+          `[Email] Batch API error (${errorTag(error)}) for ${chunk.length} emails`,
+        );
         failed += chunk.length;
 
         // Log all as failed
@@ -235,7 +260,9 @@ export async function sendBatchEmails(emails: BatchEmailItem[]): Promise<{
     } catch (err) {
       const message =
         err instanceof Error ? err.message : "Unknown batch error";
-      console.error("[Email] Batch send exception:", message);
+      console.error(
+        `[Email] Batch send exception (${errorTag(err)}) for ${chunk.length} emails`,
+      );
       failed += chunk.length;
 
       await Promise.allSettled(
@@ -297,11 +324,12 @@ async function logEmail(params: LogEmailParams): Promise<void> {
     });
     if (error) {
       console.error(
-        `[Email] email_logs insert rejected for type=${params.emailType} to=${params.recipientEmail}:`,
-        error,
+        `[Email] email_logs insert rejected (${errorTag(error)}) for type=${params.emailType} to ${recipientLabel(params.recipientUserId)}`,
       );
     }
   } catch (err) {
-    console.error("[Email] Failed to log email:", err);
+    console.error(
+      `[Email] Failed to log email (${errorTag(err)}) for type=${params.emailType}`,
+    );
   }
 }
