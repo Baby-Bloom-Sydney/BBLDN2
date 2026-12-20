@@ -167,7 +167,10 @@ describe("stripe webhook route — outcome matrix", () => {
     expect(res.status).toBe(200);
     expect(await res.text()).toBe("Duplicate or in-progress");
     expect(h.handleChargeRefunded).not.toHaveBeenCalled();
-    expect(updates()).toHaveLength(0);
+    // F-9: the only write is the conditional re-claim (an `unresolved` row only); here it matched no row.
+    expect(updates()).toEqual([
+      { op: "update", payload: { outcome: null }, filters: [["stripe_event_id", "evt_1"], ["outcome", "unresolved"]] },
+    ]);
   });
 
   it("recorder failure with no row: 500, nothing dispatched", async () => {
