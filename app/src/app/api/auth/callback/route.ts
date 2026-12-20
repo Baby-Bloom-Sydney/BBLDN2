@@ -2,6 +2,7 @@ import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { NextRequest, NextResponse } from "next/server";
 import { UserRole } from "@/lib/auth/types";
+import { isSafeInternalPath } from "@/lib/invite/redirect";
 
 const ROLE_DASHBOARDS: Record<UserRole, string> = {
   nanny: "/nanny",
@@ -82,8 +83,9 @@ export async function GET(request: NextRequest) {
       }
 
       // If a specific redirect was requested (e.g. password reset,
-      // email-change), go there.
-      if (next) {
+      // email-change), go there — same-site paths only. Anything else
+      // falls through to the dashboard, as if no `next` was sent.
+      if (isSafeInternalPath(next)) {
         return NextResponse.redirect(new URL(next, origin));
       }
 
