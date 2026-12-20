@@ -24,6 +24,10 @@
  *   processed_at NULL, the response is 500, and Stripe retries up to 3
  *   days. The catch path also bumps retry_count + records the error
  *   message.
+ *   F-9: a redelivery whose row is `unresolved` (its handler threw) is
+ *   re-claimed by one conditional update (`unresolved` → NULL) and
+ *   dispatched again; a concurrent redelivery matches no row and gets the
+ *   200. Every other duplicate is answered 200 as above.
  *
  * Outcome ledger (LDN2 unit 4d; ADR-146, ADR-156, amendment 13):
  *   every dispatched event ends with `outcome` set — `applied` (state
@@ -176,9 +180,9 @@ async function recordEvent(
 
   if (insertResp.error) {
     // 23505 = unique_violation — duplicate event id, another worker is
-    // (or has) handled it.
+    // (or has) handled it. F-9: unless its handler threw — then re-claim.
     if (insertResp.error.code === "23505") {
-      return { shouldDispatch: false, duplicate: true };
+      return reclaimUnresolved(admin, event.id);
     }
     console.error(
       "[stripe-webhook] stripe_webhook_events insert failed",
@@ -194,6 +198,34 @@ async function recordEvent(
   }
 
   return { shouldDispatch: true, duplicate: false };
+}
+
+/**
+ * F-9: Stripe's redelivery of an event already recorded. One conditional update
+ * claims the row only while its outcome is `unresolved` (the handler threw),
+ * setting it back to NULL (in flight) so this delivery runs the handler again.
+ * Postgres re-checks the WHERE once a concurrent winner commits, so two
+ * redeliveries cannot both win. Any other state (applied, ignored, in flight)
+ * stays a duplicate. A failed update answers 500 so Stripe retries.
+ */
+async function reclaimUnresolved(
+  admin: AdminClient,
+  eventId: string,
+): Promise<InsertEventResult> {
+  const { data, error } = await admin
+    .from("stripe_webhook_events")
+    .update({ outcome: null })
+    .eq("stripe_event_id", eventId)
+    .eq("outcome", "unresolved")
+    .select("id")
+    .maybeSingle();
+  if (error) {
+    console.error("[stripe-webhook] re-claim of an unresolved event failed", eventId, error.message);
+    return { shouldDispatch: false, duplicate: false };
+  }
+  return data
+    ? { shouldDispatch: true, duplicate: false }
+    : { shouldDispatch: false, duplicate: true };
 }
 
 async function dispatchEvent(
